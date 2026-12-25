@@ -216,8 +216,8 @@ impl Setup {
         }
         ui.with_layout(Layout::top_down(Align::Center), |ui| {
             ui.add_space(18.0);
-            let (rect, _) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::hover());
-            look::logo(ui.painter(), rect);
+            let (rect, response) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::click());
+            look::pet(ui, rect, &response);
             ui.add_space(10.0);
             let done = self.result.as_ref().is_some_and(Result::is_ok);
             let (title, words) = match (self.job, done) {
@@ -235,7 +235,7 @@ impl Setup {
             }
             match (self.job, done) {
                 (Job::Install, false) => {
-                    ui.checkbox(&mut self.desktop, RichText::new("Also put it on the desktop").font(text(13.5)));
+                    ui.allocate_ui(egui::vec2(236.0, 28.0), |ui| crate::everyone::tick(ui, "Also put it on the desktop", "", "", &mut self.desktop));
                     ui.add_space(12.0);
                     if look::button(ui, "Install", true, 1.15).clicked() {
                         self.result = Some(install(self.desktop));
@@ -252,7 +252,7 @@ impl Setup {
                     }
                 }
                 (Job::Uninstall, false) => {
-                    ui.checkbox(&mut self.data, RichText::new("Also delete my chats and notes").font(text(13.5)));
+                    ui.allocate_ui(egui::vec2(236.0, 28.0), |ui| crate::everyone::tick(ui, "Also delete my chats and notes", "", "", &mut self.data));
                     if self.data {
                         ui.label(RichText::new("They can't be brought back after that.").font(text(12.5)).color(RED));
                     }

@@ -68,8 +68,9 @@ pub struct Velora {
     pub save_team: Option<crate::team::SaveTeam>,
     pub updated: bool, // the first start of a new version
     pub old: Vec<crate::chats::Old>, // your chats with Claude Code
-    pub chats: Vec<(u64, String, Color32)>, // your chats in Velora, the last ones first
+    pub chats: Vec<(u64, String, String)>, // your chats in Velora with the key of their AI, the last ones first
     pub door: crate::you::Door,
+    pub accounts: crate::accounts::Accounts,
     pub typed_name: String,
     pub past: Vec<u64>, // the canvases you came from
     pub ahead: Vec<u64>, // and those you went back from
@@ -89,7 +90,7 @@ pub struct Velora {
     linking: Option<(u64, bool)>, // the chat you pull a line from, and whether from its left side
     pub wants_typing: Option<u64>, // a new chat: you can type at once
     pub tools: Vec<Rect>, // where the tools on the canvas are
-    add_at: Option<(Pos2, Pos2)>, // the menu to add a card: where on the screen, and on the canvas
+    pub add_at: Option<(Pos2, Pos2)>, // the menu to add a card: where on the screen, and on the canvas
     pub path: PathBuf,
 }
 
@@ -209,8 +210,16 @@ impl Places {
 
 impl Velora {
     pub fn new(ctx: &egui::Context, path: PathBuf) -> Velora {
+        Velora::with(ctx, crate::accounts::Accounts::load(&path))
+    }
+
+    /// With the account that is open there.
+    pub fn with(ctx: &egui::Context, mut accounts: crate::accounts::Accounts) -> Velora {
         look::fonts(ctx);
+        crate::accounts::use_files(accounts.open);
+        let path = accounts.path();
         let mut saved = Saved::load(&path);
+        accounts.note(&saved.you, &saved.face);
         let lock = crate::start::Lock { locked: !saved.password.is_empty(), ..Default::default() };
         let updated = saved.agreed && saved.version != env!("CARGO_PKG_VERSION") && !cfg!(test);
         saved.version = env!("CARGO_PKG_VERSION").into();
@@ -224,10 +233,12 @@ impl Velora {
         if saved.letters != 1.0 {
             ctx.set_zoom_factor(saved.letters);
         }
-        let ais = crate::ai::all();
+        let mut ais = crate::ai::all();
+        let used = |key: &str| saved.canvases.iter().flat_map(|canvas| &canvas.cards).any(|card| card.ai == key);
+        ais.retain(|ai| !crate::ai::QUIET.contains(&ai.key.as_str()) || used(&ai.key) || ai.program().is_some());
         let here = ais.iter().filter(|ai| ai.program().is_some()).map(|ai| ai.key.clone()).collect();
         let zoom = saved.canvases[saved.open].zoom;
-        Velora { tour: None, saved, ais, here, pictures: Pictures::default(), side: false, rename: None, deleting: None, focus: None, picked: None, limits: Vec::new(), models: Default::default(), desk: Default::default(), usage_open: false, talk: crate::talk::Talk::new(), ctx: ctx.clone(), pages: Default::default(), store: Default::default(), help: Default::default(), last_post: Instant::now(), mail: false, last_save: Instant::now(), search: String::new(), splash: (!cfg!(test)).then_some(0.0), started: Instant::now(), lock, wall_picked: false, notice: None, share: None, guard: Default::default(), inboxes: Default::default(), everyone: None, team: None, away: Default::default(), pen: None, changing: None, offer: None, offered: Vec::new(), see_all: false, wheel: Default::default(), sparks: Default::default(), zoomed: (zoom, 0.0), choose: None, wire_menu: None, point_menu: None, flow_mail: Vec::new(), shared: Default::default(), pulled: None, finder: None, menu: None, boxes: Default::default(), save_team: None, update: Default::default(), updated, old: Vec::new(), chats: Vec::new(), door: Default::default(), typed_name: String::new(), past: Vec::new(), ahead: Vec::new(), ways: Default::default(), settled: None, steps: Vec::new(), undone: Vec::new(), home: false, icon: std::sync::Arc::new(look::window_icon()), others: Vec::new(), #[cfg(test)] only_settings: false, #[cfg(test)] seen: Default::default(), drawn_zoom: zoom, fly: None, linking: None, wants_typing: None, tools: Vec::new(), add_at: None, path }
+        Velora { accounts, tour: None, saved, ais, here, pictures: Pictures::default(), side: false, rename: None, deleting: None, focus: None, picked: None, limits: Vec::new(), models: Default::default(), desk: Default::default(), usage_open: false, talk: crate::talk::Talk::new(), ctx: ctx.clone(), pages: Default::default(), store: Default::default(), help: Default::default(), last_post: Instant::now(), mail: false, last_save: Instant::now(), search: String::new(), splash: (!cfg!(test)).then_some(0.0), started: Instant::now(), lock, wall_picked: false, notice: None, share: None, guard: Default::default(), inboxes: Default::default(), everyone: None, team: None, away: Default::default(), pen: None, changing: None, offer: None, offered: Vec::new(), see_all: false, wheel: Default::default(), sparks: Default::default(), zoomed: (zoom, 0.0), choose: None, wire_menu: None, point_menu: None, flow_mail: Vec::new(), shared: Default::default(), pulled: None, finder: None, menu: None, boxes: Default::default(), save_team: None, update: Default::default(), updated, old: Vec::new(), chats: Vec::new(), door: Default::default(), typed_name: String::new(), past: Vec::new(), ahead: Vec::new(), ways: Default::default(), settled: None, steps: Vec::new(), undone: Vec::new(), home: false, icon: std::sync::Arc::new(look::window_icon()), others: Vec::new(), #[cfg(test)] only_settings: false, #[cfg(test)] seen: Default::default(), drawn_zoom: zoom, fly: None, linking: None, wants_typing: None, tools: Vec::new(), add_at: None, path }
     }
 
     pub fn canvas(&mut self) -> &mut Canvas {
@@ -341,6 +352,7 @@ impl Velora {
 
     pub fn save(&mut self) {
         let _ = self.saved.save(&self.path);
+        self.accounts.note(&self.saved.you, &self.saved.face);
         self.last_save = Instant::now();
     }
 
@@ -546,7 +558,7 @@ impl Velora {
             }
             // The knobs on the left and the right edge: drag one to another card, and the two can talk.
             if thing || [Kind::Chat, Kind::Point].contains(&card.kind) {
-                let hint = if thing { "Drag to a chat, and its AI knows what is on this" } else { "Drag to another chat, to a widget, or to an empty spot for a checkpoint. You can pull as many wires as you like" };
+                let hint = if card.ai == crate::media::KEY { "Drag to a chat, and its results come here" } else if thing { "Drag to a chat, and its AI knows what is on this" } else { "Drag to another chat, to a widget, or to an empty spot for a checkpoint. You can pull as many wires as you like" };
                 for (knob, left) in [(rect.left_center(), true), (rect.right_center(), false)] {
                     let hit = inside.interact(Rect::from_center_size(knob, Vec2::splat(26.0 * k)), Id::unique(("knob", id, left)), Sense::drag()).on_hover_text(hint);
                     let near = ctx.animate_bool_with_time(hit.id.with("near"), over == Some(id) || hit.hovered() || hit.dragged(), 0.15);
@@ -690,7 +702,16 @@ impl Velora {
         let canvas = &self.saved.canvases[self.saved.open];
         let layer = ui.ctx().layer_transform_to_global(ui.layer_id()).unwrap_or_default().inverse();
         // (While you pull, the place where you took it counts: a fast hand is already somewhere else.)
+        if !ui.input(|input| input.pointer.primary_down()) {
+            ui.data_mut(|data| data.insert_temp(Id::unique("held wire"), None::<Held>));
+        }
+        let bends = held(ui);
+        if bends.is_some() {
+            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+            ui.ctx().request_repaint();
+        }
         let mouse = ui.input(|input| input.pointer.press_origin().filter(|_| input.pointer.primary_down()).or(input.pointer.hover_pos())).map(|pos| layer * pos).filter(|pos| !canvas.cards.iter().any(|card| Rect::from_two_pos(place(card.rect().min), place(card.rect().max)).contains(*pos)));
+        let mouse = mouse.filter(|_| bends.is_none());
         // The ways are only looked for again when a card moved.
         let mut all: Vec<(u64, Rect)> = canvas.cards.iter().map(|card| (card.id, card.rect())).collect();
         all.sort_by_key(|card| card.0);
@@ -737,18 +758,25 @@ impl Velora {
                 crate::wires::label(ui, &points, &own.name, ca, 0.0, k);
             }
             if !agent {
-                // Take a wire anywhere and pull: its nearer end comes off.
+                // Near an end you pull that end off. The middle only bends.
                 let near = |mouse: &Pos2| points.iter().any(|spot| spot.distance(*mouse) < 13.0 * k);
                 if let Some(spot) = mouse.filter(|mouse| near(mouse)) {
-                    let grip = ui.interact(Rect::from_center_size(spot, Vec2::splat(22.0 * k)), Id::unique(("pull", from, to)), Sense::drag()).on_hover_cursor(CursorIcon::Grab).on_hover_text("Pull to take this end off, right-click to change it");
+                    let grip = ui.interact(Rect::from_center_size(spot, Vec2::splat(22.0 * k)), Id::unique(("pull", from, to)), Sense::drag()).on_hover_cursor(CursorIcon::Grab).on_hover_text("Drag to bend it. Pull near an end to take that end off, right-click to change it");
                     if right.is_some() && grip.contains_pointer() {
                         asked = Some(crate::wires::Wire::Talk(from, to));
                     }
-                    let at = points.iter().enumerate().min_by(|a, b| a.1.distance(spot).total_cmp(&b.1.distance(spot))).map_or(0, |(at, _)| at);
-                    let (stays, end, next, off) = if at * 2 > points.len() { (from, points[0], points[1], points[points.len() - 1]) } else { (to, points[points.len() - 1], points[points.len() - 2], points[0]) };
-                    ui.painter().circle(off, 6.0 * k, look.text, Stroke::new(k, look.text));
-                    if grip.is_pointer_button_down_on() && ui.input(|input| input.pointer.is_decidedly_dragging()) {
-                        pull = Some((from, to, stays, next.x < end.x, spot));
+                    let end = end_at(&points, spot, k);
+                    let last = points.len() - 1;
+                    // (The end that you pull comes off, the other one stays.)
+                    let (stays, end_, next, off) = if end == Some(true) { (to, points[last], points[last - 1], points[0]) } else { (from, points[0], points[1], points[last]) };
+                    if end.is_some() {
+                        ui.painter().circle(off, 6.0 * k, look.text, Stroke::new(k, look.text));
+                    }
+                    let drags = grip.is_pointer_button_down_on() && ui.input(|input| input.pointer.is_decidedly_dragging());
+                    if drags && end.is_none() {
+                        hold(ui, (from, to, 0), &points, spot);
+                    } else if drags {
+                        pull = Some((from, to, stays, next.x < end_.x, spot));
                     }
                 }
             }
@@ -770,12 +798,16 @@ impl Velora {
             let own = canvas.wire_look(flow.from, flow.to);
             let color = own.colors((self.color(a), self.color(b))).0;
             if let Some(spot) = mouse.filter(|mouse| points.iter().any(|spot| spot.distance(*mouse) < 13.0 * k)) {
-                let grip = ui.interact(Rect::from_center_size(spot, Vec2::splat(22.0 * k)), Id::unique(("flow pull", flow.from, flow.to)), if at_point { Sense::drag() } else { Sense::hover() });
+                let grip = ui.interact(Rect::from_center_size(spot, Vec2::splat(22.0 * k)), Id::unique(("flow pull", flow.from, flow.to)), Sense::drag()).on_hover_cursor(CursorIcon::Grab);
                 if right.is_some() && grip.contains_pointer() {
                     asked = Some(crate::wires::Wire::Flow(flow.from, flow.to));
                 }
-                let grip = if at_point { grip.on_hover_cursor(CursorIcon::Grab).on_hover_text("Pull to take this end off, right-click to change it") } else { grip.on_hover_text("Right-click to change it") };
-                if at_point && grip.is_pointer_button_down_on() && ui.input(|input| input.pointer.is_decidedly_dragging()) {
+                let grip = grip.on_hover_text(if at_point { "Drag to bend it. Pull near an end to take that end off, right-click to change it" } else { "Drag to bend it, right-click to change it" });
+                let drags = grip.is_pointer_button_down_on() && ui.input(|input| input.pointer.is_decidedly_dragging());
+                let end = end_at(&points, spot, k).filter(|_| at_point);
+                if drags && end.is_none() {
+                    hold(ui, (flow.from, flow.to, 3), &points, spot);
+                } else if drags {
                     cut = Some((flow.from, flow.to, points[1].x < points[0].x, spot));
                 }
             }
@@ -813,11 +845,14 @@ impl Velora {
                     ui.ctx().request_repaint_after_secs(1.0 / 30.0);
                 }
                 if let Some(spot) = mouse.filter(|mouse| mouse.distance(middle) > 16.0 * k && points.iter().any(|spot| spot.distance(*mouse) < 13.0 * k)) {
-                    let grip = ui.interact(Rect::from_center_size(spot, Vec2::splat(22.0 * k)), Id::unique(("joint pull", at, id)), Sense::drag()).on_hover_cursor(CursorIcon::Grab).on_hover_text("Pull to take this chat off the wire, right-click for more");
+                    let grip = ui.interact(Rect::from_center_size(spot, Vec2::splat(22.0 * k)), Id::unique(("joint pull", at, id)), Sense::drag()).on_hover_cursor(CursorIcon::Grab).on_hover_text("Drag to bend it. Pull near an end to take this chat off, right-click for more");
                     if right.is_some() && grip.contains_pointer() {
                         asked = Some(crate::wires::Wire::Shared(at, *id));
                     }
-                    if grip.is_pointer_button_down_on() && ui.input(|input| input.pointer.is_decidedly_dragging()) {
+                    let drags = grip.is_pointer_button_down_on() && ui.input(|input| input.pointer.is_decidedly_dragging());
+                    if drags && end_at(&points, spot, k).is_none() {
+                        hold(ui, (at as u64, *id, 1), &points, spot);
+                    } else if drags {
                         left_it = Some((at, *id, left, spot));
                     }
                 }
@@ -853,7 +888,11 @@ impl Velora {
             if moves && hit.is_pointer_button_down_on() {
                 taken = Some((at, Some((*id, left, free))));
             } else if moves && other.is_some_and(|other| other.is_pointer_button_down_on()) {
-                taken = Some((at, None));
+                if mouse.is_some_and(|spot| end_at(&points, spot, k) == Some(true)) {
+                    taken = Some((at, None));
+                } else if let Some(spot) = mouse {
+                    hold(ui, (*id, 0, 2), &points, spot);
+                }
             }
         }
         if let Some((from, to, what)) = did {
@@ -915,9 +954,6 @@ impl Velora {
                         if menu_row(ui, look::ai_sign(&ai.key), &ai.name, "", false).clicked() {
                             pick = Some((Kind::Chat, ai.key.clone()));
                         }
-                    }
-                    if menu_row(ui, look::ai_sign("claude"), crate::free::NAME, "Free", false).on_hover_text("For a free Claude account: it opens your message in Claude's own app").clicked() {
-                        pick = Some((Kind::Widget, crate::free::KEY.into()));
                     }
                     // The others are folded, so the menu stays short.
                     let more = ui.id().with("more");
@@ -1244,6 +1280,7 @@ impl eframe::App for Velora {
         let look = now();
         self.others = self.ais.iter().filter(|ai| self.here.contains(&ai.key)).map(|ai| (ai.key.clone(), ai.name.clone(), ai.color)).collect();
         self.chats = self.chat_list();
+        self.fill_results();
         #[cfg(test)]
         if self.only_settings {
             return self.settings_inside(ui, true);
@@ -1262,7 +1299,7 @@ impl eframe::App for Velora {
             // At its end it lies over Velora and gets clear.
             egui::Area::new(Id::unique("splash")).order(egui::Order::Tooltip).fixed_pos(Pos2::ZERO).interactable(false).fade_in(false).show(ui.ctx(), |ui| crate::start::splash(ui, part));
         }
-        if self.saved.you.is_empty() {
+        if self.saved.you.is_empty() || self.accounts.out {
             self.welcome(ui);
             self.settings_window(&ui.ctx().clone());
             return crate::shell::edges(ui);
@@ -1503,6 +1540,29 @@ fn spread(lines: &[(u64, u64, Rect, Rect)]) -> Vec<(crate::route::End, crate::ro
     all
 }
 
+/// The wire you bend with the mouse: which one, and at which of its pieces.
+#[derive(Clone, Copy, PartialEq)]
+struct Held((u64, u64, u8), usize);
+
+fn held(ui: &Ui) -> Option<Held> {
+    ui.data(|data| data.get_temp::<Option<Held>>(Id::unique("held wire"))).flatten()
+}
+
+/// Which end of a wire comes off when you pull at `spot`. None: it is the middle, and that only bends.
+fn end_at(points: &[Pos2], spot: Pos2, k: f32) -> Option<bool> {
+    let at = points.iter().enumerate().min_by(|a, b| a.1.distance(spot).total_cmp(&b.1.distance(spot))).map_or(0, |(at, _)| at);
+    let long = |points: &[Pos2]| points.windows(2).map(|pair| pair[0].distance(pair[1])).sum::<f32>();
+    let (before, after) = (long(&points[..=at]), long(&points[at..]));
+    (before.min(after) < (70.0 * k).min((before + after) * 0.3)).then_some(before < after)
+}
+
+/// Takes a wire in its middle.
+fn hold(ui: &Ui, which: (u64, u64, u8), points: &[Pos2], spot: Pos2) {
+    let at = points.iter().enumerate().min_by(|a, b| a.1.distance(spot).total_cmp(&b.1.distance(spot))).map_or(0, |(at, _)| at);
+    let piece = (at as f32 / (points.len() - 1) as f32 * (PIECES - 1) as f32).round() as usize;
+    ui.data_mut(|data| data.insert_temp(Id::unique("held wire"), Some(Held(which, piece.clamp(1, PIECES - 2)))));
+}
+
 /// Makes wires behave like ropes: they lag behind when something moves, swing, and come to rest.
 struct Rope<'a> {
     ui: &'a Ui,
@@ -1528,7 +1588,13 @@ impl Rope<'_> {
         if time - seen >= 0.5 && (rest[middle] - cord.at[middle]).length() > 200.0 {
             cord = Cord { at: rest, speed: [Vec2::ZERO; PIECES] };
         } else if time != seen {
-            cord.go_on(&rest, step);
+            // The mouse holds one piece. The further you pull, the harder it gets, like with a real rope.
+            let hand = held(self.ui).filter(|held| held.0 == which).and_then(|Held(_, i)| {
+                let layer = self.ui.ctx().layer_transform_to_global(self.ui.layer_id()).unwrap_or_default().inverse();
+                let away = (layer * self.ui.input(|input| input.pointer.latest_pos())? - self.origin) / self.scale - rest[i];
+                Some((i, rest[i] + away.normalized() * (165.0 * (1.0 - (-away.length() / 165.0).exp()))))
+            });
+            cord.go_on(&rest, step, hand);
         }
         let off: [Vec2; PIECES] = std::array::from_fn(|i| cord.at[i] - rest[i]);
         self.ui.data_mut(|data| data.insert_temp(id, (cord, time)));
@@ -1564,7 +1630,7 @@ struct Cord {
 }
 
 impl Cord {
-    fn go_on(&mut self, rest: &[Vec2; PIECES], step: f32) {
+    fn go_on(&mut self, rest: &[Vec2; PIECES], step: f32, hand: Option<(usize, Vec2)>) {
         let steps = (step * 240.0).ceil().max(1.0);
         let part = step / steps;
         for i in 0..PIECES {
@@ -1576,9 +1642,13 @@ impl Cord {
         for _ in 0..steps as usize {
             let off: [Vec2; PIECES] = std::array::from_fn(|i| self.at[i] - rest[i]);
             for i in 1..PIECES - 1 {
-                let pull = off[i] * -75.0 + (off[i - 1] + off[i + 1] - off[i] * 2.0) * 1500.0 - self.speed[i] * 5.2;
+                // (In your hand it bends as a whole, so it gets no sharp corner.)
+                let pull = off[i] * if hand.is_some() { -5.0 } else { -75.0 } + (off[i - 1] + off[i + 1] - off[i] * 2.0) * 1500.0 - self.speed[i] * 5.2;
                 self.speed[i] += pull * part;
                 self.at[i] += self.speed[i] * part;
+            }
+            if let Some((i, spot)) = hand {
+                (self.at[i], self.speed[i]) = (spot, Vec2::ZERO);
             }
         }
         if (0..PIECES).all(|i| (self.at[i] - rest[i]).length() < 0.2 && self.speed[i].length() < 3.0) {
@@ -1609,12 +1679,12 @@ fn a_wire_swings_and_rests() {
     let mut cord = Cord { at: line(0.0), speed: [Vec2::ZERO; PIECES] };
     // Its right end jumps down: that end is there at once, the middle comes later, swings past its place, and rests.
     let rest = line(160.0);
-    cord.go_on(&rest, 1.0 / 60.0);
+    cord.go_on(&rest, 1.0 / 60.0, None);
     assert_eq!(cord.at[PIECES - 1], rest[PIECES - 1]);
     assert!(cord.at[12].y < rest[12].y - 60.0, "the middle lags behind");
     let mut past = false;
     for _ in 0..300 {
-        cord.go_on(&rest, 1.0 / 60.0);
+        cord.go_on(&rest, 1.0 / 60.0, None);
         past |= cord.at[12].y > rest[12].y + 8.0;
         assert!(cord.at.iter().zip(&rest).all(|(at, rest)| (*at - *rest).length() < 171.0));
     }
@@ -1622,7 +1692,7 @@ fn a_wire_swings_and_rests() {
     assert_eq!(cord.at, rest, "and rests");
     // Slow pictures don't make it go wild.
     let mut cord = Cord { at: line(0.0), speed: [Vec2::ZERO; PIECES] };
-    (0..200).for_each(|_| cord.go_on(&rest, 0.05));
+    (0..200).for_each(|_| cord.go_on(&rest, 0.05, None));
     assert_eq!(cord.at, rest);
 }
 

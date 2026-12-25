@@ -323,11 +323,12 @@ impl Velora {
         ui.painter().rect_filled(bar, 0.0, look.side);
         ui.painter().vline(list.right() - 0.5, egui::Rangef::new(bar.bottom(), all.bottom()), Stroke::new(1.0, look.line));
         ui.painter().hline(bar.x_range(), bar.bottom() - 0.5, Stroke::new(1.0, look.line));
-        look::logo(ui.painter(), Rect::from_center_size(pos2(bar.left() + 22.0, bar.center().y), Vec2::splat(18.0)));
-        ui.painter().text(pos2(bar.left() + 40.0, bar.center().y), Align2::LEFT_CENTER, "Settings", bold(13.0), look.text);
+                ui.painter().text(pos2(bar.left() + 40.0, bar.center().y), Align2::LEFT_CENTER, "Settings", bold(13.0), look.text);
         if own && crate::shell::window_buttons(ui, bar) {
             self.close_settings(ui.input(|input| input.time));
         }
+        let logo = Rect::from_center_size(pos2(bar.left() + 22.0, bar.center().y), Vec2::splat(18.0));
+        look::pet(ui, logo, &ui.interact(logo, ui.id().with("settings logo"), Sense::click()));
         let mut side = ui.new_child(UiBuilder::new().id_salt("settings list").max_rect(Rect::from_min_max(pos2(list.left() + 10.0, bar.bottom() + 12.0), list.max - vec2(10.0, 8.0))));
         self.settings_list(&mut side, page);
         let room = Rect::from_min_max(pos2(list.right(), bar.bottom()), all.max);
@@ -848,7 +849,7 @@ impl Velora {
         ui.horizontal(|ui| {
             back = look::button(ui, "Back", false, 1.0).clicked();
             ui.label(RichText::new(&entry.name).font(bold(16.0)).color(look.text));
-            ui.label(RichText::new(if entry.verified { "Verified" } else { "Not checked" }).font(text(12.5)).color(if entry.verified { GREEN } else { look::YELLOW }));
+            ui.label(RichText::new(if entry.verified { "Verified" } else { "Not checked" }).font(text(12.5)).color(if entry.verified { now().text } else { now().dim }));
         });
         if back {
             self.store.open = None;
@@ -994,14 +995,13 @@ impl Velora {
             setting(ui, &ai.name, &place, |ui| {
                 let sign = look::ai_sign(&ai.key);
                 if program.is_some() {
-                    ui.label(RichText::new("Ready").font(text(13.0)).color(GREEN));
+                    ui.label(RichText::new("Ready").font(text(13.0)).color(now().dim));
                 } else if look::button(ui, "Get it", false, 1.0).clicked() {
                     crate::chat::open_web(&ai.site);
                 }
                 look::show_sign(ui, &sign);
             });
         });
-        small(ui, "Is your Claude account free? Then use the card Claude app on a canvas. It opens your messages in Claude's own app.");
         if look::button(ui, "Look again", false, 1.0).clicked() {
             self.here = self.ais.iter().filter(|ai| ai.program().is_some()).map(|ai| ai.key.clone()).collect();
         }

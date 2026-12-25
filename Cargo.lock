@@ -3410,7 +3410,7 @@ dependencies = [
 
 [[package]]
 name = "velora-canvas"
-version = "2.7.1"
+version = "2.9.0"
 dependencies = [
  "argon2",
  "chrono",

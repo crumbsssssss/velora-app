@@ -79,12 +79,11 @@ impl Velora {
                     for (at, ((id, ..), answer)) in best.chats.iter().zip(&answers).enumerate() {
                         let rect = Rect::from_min_size(all.min + vec2(at as f32 * (wide + 12.0), 0.0), vec2(wide, high));
                         let Some(card) = self.saved.canvases[self.saved.open].card(*id) else { continue };
-                        let color = self.color(card);
-                        ui.painter().rect(rect, 12.0, look.card, Stroke::new(1.0, mix(look.line, color, 0.35)), egui::StrokeKind::Inside);
+                        ui.painter().rect(rect, 12.0, look.card, Stroke::new(1.0, look.line), egui::StrokeKind::Inside);
                         let mut ui = ui.new_child(UiBuilder::new().id_salt(("best", *id)).max_rect(rect.shrink(14.0)).layout(Layout::top_down(egui::Align::Min)));
                         ui.horizontal(|ui| {
-                            let (dot, _) = ui.allocate_exact_size(egui::Vec2::splat(9.0), egui::Sense::hover());
-                            ui.painter().circle_filled(dot.center(), 4.0, color);
+                            let (dot, _) = ui.allocate_exact_size(egui::Vec2::splat(16.0), egui::Sense::hover());
+                            look::ai_mark(ui.painter(), dot.center(), 14.0, &card.ai);
                             ui.add(egui::Label::new(RichText::new(&card.name).font(bold(14.0)).color(look.text)).truncate());
                         });
                         let Some((said, seconds)) = answer else {
@@ -107,7 +106,7 @@ impl Velora {
                 });
                 if best.chats.iter().any(|(.., new)| *new) {
                     ui.set_max_width(460.0);
-                    crate::everyone::tick(ui, "Then take the other new chats off the canvas", "", look.dim, &mut best.clear);
+                    crate::everyone::tick(ui, "Then take the other new chats off the canvas", "", "", &mut best.clear);
                 }
             });
             if modal.should_close() {

@@ -115,7 +115,7 @@ fn list(ui: &mut Ui, card: &mut Card, k: f32) {
                 let (rect, response) = ui.allocate_exact_size(Vec2::splat(18.0 * k), Sense::click());
                 response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, mark, &words));
                 let box_ = rect.shrink(1.5 * k);
-                ui.painter().rect(box_, 4.0 * k, if mark { look.main } else { look.raised }, egui::Stroke::new(k, if mark { look.main } else { look.faint }), egui::StrokeKind::Inside);
+                ui.painter().rect(box_, 4.0 * k, if mark { look.text } else { look.raised }, egui::Stroke::new(k, if mark { look.text } else { look.faint }), egui::StrokeKind::Inside);
                 if mark {
                     look::icon(ui.painter(), box_.center(), 11.0 * k, Icon::Check, look.back);
                 }
@@ -283,9 +283,9 @@ fn limits(ui: &mut Ui, all: &[(String, crate::usage::Usage)], k: f32) {
         if at > 0 {
             ui.painter().vline(left - gap / 2.0, room.y_range(), egui::Stroke::new(1.0, look.line));
         }
-        let (name, color) = ais.iter().find(|ai| ai.key == *key).map_or((key.clone(), look.dim), |ai| (ai.name.clone(), ai.color));
-        ui.painter().circle_filled(egui::pos2(left + 4.0 * k, room.top() + 8.0 * k), 3.5 * k, color);
-        ui.painter().text(egui::pos2(left + 13.0 * k, room.top() + 8.0 * k), egui::Align2::LEFT_CENTER, name, look::bold(12.5 * k), look.text);
+        let name = ais.iter().find(|ai| ai.key == *key).map_or(key.clone(), |ai| ai.name.clone());
+        look::ai_mark(ui.painter(), egui::pos2(left + 6.5 * k, room.top() + 8.0 * k), 13.0 * k, key);
+        ui.painter().text(egui::pos2(left + 18.0 * k, room.top() + 8.0 * k), egui::Align2::LEFT_CENTER, name, look::bold(12.5 * k), look.text);
         for (row, window) in usage.windows.iter().take(2).enumerate() {
             let top = room.top() + (20.0 + 25.0 * row as f32) * k;
             let small = window.name.to_lowercase();

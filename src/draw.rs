@@ -185,7 +185,7 @@ impl Velora {
     pub fn draw_tools(&mut self, ctx: &egui::Context, view: Rect) {
         let Some(mut pen) = self.pen.take() else { return };
         let look = now();
-        let chats: Vec<(u64, String, Color32)> = self.canvas().cards.iter().filter(|card| card.kind == Kind::Chat).map(|card| (card.id, card.name.clone(), card.ai.clone())).collect::<Vec<_>>().into_iter().map(|(id, name, ai)| (id, name, self.ai(&ai).map_or(look.dim, |ai| ai.color))).collect();
+        let chats: Vec<(u64, String, String)> = self.canvas().cards.iter().filter(|card| card.kind == Kind::Chat).map(|card| (card.id, card.name.clone(), card.ai.clone())).collect();
         let others = self.others.clone();
         let any = !self.canvas().marks.is_empty();
         let (mut close, mut clear, mut back, mut send) = (false, false, false, None);
@@ -232,8 +232,8 @@ impl Velora {
                         egui::Popup::menu(&button).show(|ui| {
                             ui.set_width(210.0);
                             ui.spacing_mut().item_spacing.y = 2.0;
-                            for (id, name, color) in &chats {
-                                if menu_row(ui, Sign::Dot(*color), &crate::ai::first_line(name, 24), "", false).clicked() {
+                            for (id, name, ai) in &chats {
+                                if menu_row(ui, look::ai_sign(ai), &crate::ai::first_line(name, 24), "", false).clicked() {
                                     send = Some(Ok(*id));
                                     ui.close();
                                 }

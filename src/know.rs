@@ -19,7 +19,7 @@ pub const MOST_MEMORY: usize = 6000; // letters; more would use too much of ever
 const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "bmp"];
 
 pub fn memory_file() -> PathBuf {
-    data_dir().join("memory.md")
+    crate::accounts::own("memory.md")
 }
 
 pub fn memory() -> String {
@@ -120,7 +120,7 @@ fn picture_of_the_screen(to: &Path) -> Result<(), String> {
 
 impl Velora {
     pub fn vault(&self) -> PathBuf {
-        let vault = self.saved.vault.clone().unwrap_or_else(|| data_dir().join("vault"));
+        let vault = self.saved.vault.clone().unwrap_or_else(|| crate::accounts::own("vault"));
         let _ = std::fs::create_dir_all(&vault);
         vault
     }

@@ -89,6 +89,7 @@ impl Velora {
                 self.card(id).into_iter().for_each(|card| card.effort = effort.clone());
                 self.remember_pick(id);
             }
+            Act::Ultra(on) => _ = self.card(id).map(|card| card.ultra = on),
             Act::PickRights(crate::rights::Rights::Free) => self.changing = Some((id, crate::change::To::Free)),
             Act::PickRights(rights) => self.set_rights(id, rights),
             Act::PickFolder => {
@@ -274,6 +275,7 @@ impl Velora {
             text,
             model: card.model.clone(),
             effort: Some(card.effort()).filter(|effort| effort != crate::card::AUTO).unwrap_or_default(),
+            ultra: card.ultra,
             folder: card.folder.clone(),
             session: card.session.clone(),
             copy: card.copy,

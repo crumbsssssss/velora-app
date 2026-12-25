@@ -32,7 +32,6 @@ impl Velora {
         let look = now();
         let chats: Vec<_> = self.canvas().cards.iter().filter(|card| card.kind == Kind::Chat).map(|card| (card.id, card.name.clone(), card.busy())).collect();
         let chats: Vec<_> = chats.into_iter().map(|(id, name, busy)| (id, name, busy, self.canvas().card(id).map(|card| card.ai.clone()).unwrap_or_default())).collect();
-        let color = |key: &str| self.others.iter().find(|(other, ..)| other == key).map_or(look.dim, |(.., color)| *color);
         let (mut send, mut close) = (false, false);
         let wide = 460.0_f32.min(view.width() - 40.0);
         egui::Area::new(Id::unique("everyone")).order(egui::Order::Foreground).fixed_pos(pos2(view.center().x - wide / 2.0, view.top() + 70.0)).show(ctx, |ui| {
@@ -46,13 +45,13 @@ impl Velora {
                 egui::ScrollArea::vertical().max_height(230.0).show(ui, |ui| {
                     for (id, name, busy, ai) in &chats {
                         let mut on = !open.off.contains(id);
-                        if tick(ui, name, if *busy { "waits in line" } else { "" }, color(ai), &mut on) {
+                        if tick(ui, name, if *busy { "waits in line" } else { "" }, ai, &mut on) {
                             if on { open.off.remove(id) } else { open.off.insert(*id) };
                         }
                     }
-                    for (key, name, color) in &self.others {
+                    for (key, name, _) in &self.others {
                         let mut on = open.new.contains(key);
-                        if tick(ui, &format!("New {name} chat"), "new", *color, &mut on) {
+                        if tick(ui, &format!("New {name} chat"), "new", key, &mut on) {
                             if on { open.new.insert(key.clone()) } else { open.new.remove(key) };
                         }
                     }
@@ -63,7 +62,7 @@ impl Velora {
                 }
                 let many = chats.iter().filter(|(id, ..)| !open.off.contains(id)).count() + open.new.len();
                 if many > 1 {
-                    tick(ui, "Compare the answers and pick the best", "", look.text, &mut open.best);
+                    tick(ui, "Compare the answers and pick the best", "", "", &mut open.best);
                 }
                 let ready = many > 0 && !open.words.trim().is_empty();
                 ui.horizontal(|ui| {
@@ -108,7 +107,8 @@ impl Velora {
     }
 }
 
-pub fn tick(ui: &mut Ui, name: &str, right: &str, color: egui::Color32, on: &mut bool) -> bool {
+/// A row with a tick box. `ai`: whose logo stands in front of the name; empty: none.
+pub fn tick(ui: &mut Ui, name: &str, right: &str, ai: &str, on: &mut bool) -> bool {
     let look = now();
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, *on, name));
@@ -118,12 +118,14 @@ pub fn tick(ui: &mut Ui, name: &str, right: &str, color: egui::Color32, on: &mut
     }
     let y = rect.center().y;
     let box_ = Rect::from_center_size(pos2(rect.left() + 15.0, y), Vec2::splat(16.0));
-    ui.painter().rect(box_, 4.0, if *on { look.main } else { look.card }, Stroke::new(1.0, if *on { look.main } else { look.faint }), egui::StrokeKind::Inside);
+    ui.painter().rect(box_, 4.0, if *on { look.text } else { look.card }, Stroke::new(1.0, if *on { look.text } else { look.faint }), egui::StrokeKind::Inside);
     if *on {
         look::icon(ui.painter(), box_.center(), 11.0, Icon::Check, look.back);
     }
-    ui.painter().circle_filled(pos2(rect.left() + 36.0, y), 4.0, color);
-    ui.painter().text(pos2(rect.left() + 48.0, y), egui::Align2::LEFT_CENTER, name, text(13.5), if *on { look.text } else { look.dim });
+    if !ai.is_empty() {
+        look::ai_mark(ui.painter(), pos2(rect.left() + 39.0, y), 14.0, ai);
+    }
+    ui.painter().text(pos2(rect.left() + if ai.is_empty() { 32.0 } else { 54.0 }, y), egui::Align2::LEFT_CENTER, name, text(13.5), if *on { look.text } else { look.dim });
     ui.painter().text(pos2(rect.right() - 10.0, y), egui::Align2::RIGHT_CENTER, right, text(12.0), look.faint);
     if response.clicked() {
         *on = !*on;

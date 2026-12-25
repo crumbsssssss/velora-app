@@ -696,7 +696,7 @@ pub fn show(ui: &mut Ui, card: &mut Card, k: f32) {
     }
 }
 
-/// A video, in the card for photos and videos.
+/// A video, in the results card.
 pub fn play(ui: &mut Ui, card: &mut Card, path: &Path, rect: Rect, response: &egui::Response, k: f32) {
     running(ui, card, &format!("video:{}", path.display()), rect, response, k);
 }

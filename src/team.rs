@@ -159,11 +159,11 @@ impl Velora {
                     None => PLANS[open.plan].who.iter().map(|(name, does, _)| (*name, *does)).collect(),
                 };
                 egui::ScrollArea::vertical().id_salt("members").max_height(150.0).show(ui, |ui| for (at, (name, does)) in who.iter().enumerate() {
-                    let (ai, color) = others.iter().find(|(key, ..)| *key == open.ais[at]).map_or(("Pick an AI", look.faint), |(_, name, color)| (name.as_str(), *color));
+                    let ai = others.iter().find(|(key, ..)| *key == open.ais[at]).map_or("Pick an AI", |(_, name, _)| name.as_str());
                     ui.horizontal(|ui| {
                         ui.add_space(6.0);
-                        let (dot, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
-                        ui.painter().circle_filled(dot.center(), 4.0, color);
+                        let (dot, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                        look::ai_mark(ui.painter(), dot.center(), 14.0, &open.ais[at]);
                         ui.label(RichText::new(*name).font(bold(13.5)).color(look.text));
                         ui.add(egui::Label::new(RichText::new(crate::ai::first_line(does, 44)).font(text(12.5)).color(look.dim)));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -317,8 +317,7 @@ impl Velora {
                 ui.add(egui::Label::new(RichText::new("Say what each one is for. Those with a tick get your task first. The wires and arrows are saved too, your messages are not.").font(text(12.5)).color(look.dim)).wrap());
                 egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                     for (at, card) in own.shared.cards.iter().enumerate().filter(|(_, card)| card.kind == "chat") {
-                        let color = self.ais.iter().find(|ai| ai.key == card.ai).map_or(look.faint, |ai| ai.color);
-                        crate::everyone::tick(ui, &card.name, "gets the task first", color, &mut own.parts[at].1);
+                        crate::everyone::tick(ui, &card.name, "gets the task first", &card.ai, &mut own.parts[at].1);
                         field(ui, &mut own.parts[at].0, Id::unique(("save team part", at)), "For example: looks for mistakes");
                     }
                 });

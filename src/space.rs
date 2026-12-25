@@ -62,6 +62,7 @@ pub struct Card {
     pub parts: Vec<Part>,
     pub model: String,
     pub effort: String,
+    pub ultra: bool, // Ultracode, only for Claude
     pub rights: crate::rights::Rights, // what it may do without asking
     pub folder: PathBuf,
     pub more_folders: Vec<PathBuf>, // others it asked for and you allowed
@@ -95,6 +96,7 @@ pub struct Live {
     pub runs: bool, // for a preview
     pub view: Option<crate::preview::View>,
     pub media_at: usize, // which photo or video you see
+    pub got: (Vec<(u64, usize, usize, usize, bool, bool, String)>, Vec<crate::media::Got>), // for a results card: how its chats were, and what they have to show
     pub media_pick: std::sync::Arc<std::sync::Mutex<Vec<PathBuf>>>,
     pub photos: crate::card::Pictures,
     pub page_pick: std::sync::Arc<std::sync::Mutex<Option<PathBuf>>>, // the file you picked for a preview

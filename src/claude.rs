@@ -67,7 +67,11 @@ pub fn arguments(command: &mut Command, order: &Order) -> Result<(), String> {
     if !order.effort.is_empty() {
         command.args(["--effort", &order.effort]);
     }
-    command.args(["--settings", &json!({"permissions": {"ask": ASK, "deny": closed(&order.closed).into_iter().chain(["ListAgents".to_string()]).collect::<Vec<_>>()}}).to_string()]);
+    let mut settings = json!({"permissions": {"ask": ASK, "deny": closed(&order.closed).into_iter().chain(["ListAgents".to_string()]).collect::<Vec<_>>()}});
+    if order.ultra {
+        settings["ultracode"] = json!(true);
+    }
+    command.args(["--settings", &settings.to_string()]);
     // (ListAgents shows Claude's other programs on this computer. Chats in Velora are no part of that: they have the team chat.)
     // It reads its own folder without asking. Anything else on your computer only if you want that.
     command.args(["--allowedTools", crate::talk::TOOLS]);
@@ -449,4 +453,15 @@ mod tests {
     fn says_when_you_are_not_signed_in() {
         assert!(explain("Not logged in · Please run /login").contains("sign in once"));
     }
+}
+
+#[test]
+fn ultracode_goes_with_any_effort() {
+    let all = |ultra| {
+        let mut command = Command::new("claude");
+        arguments(&mut command, &Order { effort: "low".into(), ultra, ..Default::default() }).unwrap();
+        command.get_args().map(|arg| arg.to_string_lossy().to_string()).collect::<Vec<_>>().join(" ")
+    };
+    assert!(all(true).contains("--effort low") && all(true).contains("\"ultracode\":true"));
+    assert!(!all(false).contains("ultracode"));
 }

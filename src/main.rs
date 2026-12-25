@@ -1,6 +1,7 @@
 //! Velora: an endless canvas for all your AI chats.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod accounts;
 mod acp;
 mod addons;
 mod ai;
@@ -79,7 +80,7 @@ fn main() -> eframe::Result {
     let Some(_only) = once::only() else { return Ok(()) };
     // The window starts with the logo of your theme.
     let saved = space::data_dir().join("canvases.json");
-    let had = space::Saved::load(&saved);
+    let had = space::Saved::load(&accounts::Accounts::load(&saved).path());
     look::mix_theme(had.theme_own);
     look::wear(had.coat, had.coat_own);
     look::pick(had.fabric);

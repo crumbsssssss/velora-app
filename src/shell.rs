@@ -769,8 +769,8 @@ impl Velora {
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 7.0;
-                        let (dot, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
-                        ui.painter().circle_filled(dot.center(), 3.5, color);
+                        let (dot, _) = ui.allocate_exact_size(Vec2::splat(15.0), Sense::hover());
+                        look::ai_mark(ui.painter(), dot.center(), 13.0, &card.ai);
                         if ui.add(egui::Label::new(RichText::new(&card.name).font(bold(13.0)).color(look.text)).selectable(false).truncate().sense(Sense::click())).on_hover_cursor(CursorIcon::PointingHand).clicked() {
                             go = Some((canvas.id, card.id));
                         }

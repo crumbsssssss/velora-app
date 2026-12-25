@@ -7,7 +7,7 @@ use eframe::egui::{self, Align, Color32, Layout, Rect, RichText, Sense, Stroke, 
 
 use crate::ai::{Ai, Approval, Step, first_line, short};
 use crate::approve::{self, Mark};
-use crate::look::{self, Block, GREEN, Icon, RED, YELLOW, bold, icon, icon_button, mix, mono, now, text, title};
+use crate::look::{self, Block, GREEN, Icon, RED, bold, icon, icon_button, mix, mono, now, text, title};
 use crate::rights::Rights;
 use crate::space::{Card, Kind, Part};
 
@@ -27,10 +27,11 @@ pub enum Act {
     Answered,
     PickModel(String),
     PickEffort(String),
+    Ultra(bool), // Claude's Ultracode on or off
     PickAi(String),
     PickRights(Rights),
     MoreAis, // the page with all AIs
-    Media(PathBuf), // show it in the card for photos and videos
+    Media(PathBuf), // show it in the results card
     Preview(String), // see the page running
     PickFolder,
     Unqueue(usize),
@@ -84,7 +85,7 @@ pub struct Shown<'a> {
     pub ai: Option<&'a Ai>,
     pub others: &'a [(String, String, Color32)], // the AIs that are here: key, name and colour
     pub all: &'a [Ai], // and every one Velora knows
-    pub chats: &'a [(u64, String, Color32)], // all chats in Velora
+    pub chats: &'a [(u64, String, String)], // all chats in Velora, with the key of their AI
     pub old: &'a [crate::chats::Old],        // and those of Claude Code
     pub usage: Option<&'a crate::usage::Usage>, // how full the limits of this AI are
     pub pictures: &'a mut Pictures,
@@ -292,12 +293,12 @@ fn other_chats(ui: &mut Ui, card: &Card, shown: &Shown, acts: &mut Vec<Act>) {
     };
     let mut any = false;
     egui::ScrollArea::vertical().id_salt("velora").max_height(210.0).show(ui, |ui| {
-        for (id, name, color) in shown.chats.iter().filter(|(id, ..)| *id != card.id).take(40) {
+        for (id, name, ai) in shown.chats.iter().filter(|(id, ..)| *id != card.id).take(40) {
             if !any {
                 title(ui, "Your chats in Velora");
             }
             any = true;
-            if look::menu_row(ui, look::Sign::Dot(*color), &first_line(name, 30), "", false).clicked() {
+            if look::menu_row(ui, look::ai_sign(ai), &first_line(name, 30), "", false).clicked() {
                 acts.push(Act::ChangeTo(*id));
                 ui.close();
             }
@@ -315,7 +316,7 @@ fn other_chats(ui: &mut Ui, card: &Card, shown: &Shown, acts: &mut Vec<Act>) {
         folders.sort();
         folders.dedup();
         let mut row = |ui: &mut Ui, old: &crate::chats::Old| {
-            let row = look::menu_row(ui, look::Sign::Dot(shown.others.iter().find(|(key, ..)| key == old.ai).map_or(look.faint, |(.., color)| *color)), &first_line(&old.name, 28), &crate::shell::ago(time - old.at), false);
+            let row = look::menu_row(ui, look::ai_sign(old.ai), &first_line(&old.name, 28), &crate::shell::ago(time - old.at), false);
             if row.on_hover_text(format!("{}\n{}", old.name, short(&old.folder.display().to_string()))).clicked() {
                 acts.push(Act::TakeOld(old.session.clone()));
                 ui.close();
@@ -878,17 +879,27 @@ fn part(ui: &mut Ui, at: usize, part: &Part, open: &mut std::collections::HashSe
             let most = all * 0.86;
             let galley = ui.painter().layout(letter.trim().to_string(), text(13.5 * k), look.text, most - 26.0 * k);
             let who = ui.painter().layout_no_wrap(from.clone(), bold(11.5 * k), mix(look.dim, look.text, 0.5));
-            let whom = ui.painter().layout_no_wrap(format!("to {to}"), text(11.5 * k), look.faint);
-            let head = who.size().x + whom.size().x + 5.0 * k;
+            let [link, whom] = ["to", to.as_str()].map(|words| ui.painter().layout_no_wrap(words.into(), text(11.5 * k), look.faint));
+            // In front of both names stands the logo of that AI.
+            let logo = |name: &str| if *name == shown.me { shown.ai.map(|ai| ai.key.as_str()) } else { shown.chats.iter().find(|(_, other, _)| other == name).map(|(.., ai)| ai.as_str()) };
+            let (gap, wide) = (5.0 * k, 16.0 * k);
+            let [first, second] = [logo(from), logo(to)].map(|logo| (logo, if logo.is_some() { wide } else { 0.0 }));
+            let head = first.1 + who.size().x + gap + link.size().x + gap + second.1 + whom.size().x;
             let size = vec2(galley.size().x.max(head), galley.size().y + who.size().y + 4.0 * k) + vec2(26.0, 17.0) * k;
             let (row, _) = ui.allocate_exact_size(vec2(all, size.y), Sense::hover());
             let rect = Rect::from_min_size(pos2(if mine { row.right() - size.x } else { row.left() }, row.top()), size);
             ui.painter().rect(rect, corners, mix(look.card, look.raised, if mine { 0.8 } else { 0.35 }), Stroke::new(k.max(0.6), look.line), StrokeKind::Inside);
             let start = rect.min + vec2(13.0, 8.0) * k;
             let under = start.y + who.size().y + 4.0 * k;
-            let after = start.x + who.size().x + 5.0 * k;
-            ui.painter().galley(start, who, look.text);
-            ui.painter().galley(pos2(after, start.y), whom, look.faint);
+            let (mut x, middle) = (start.x, start.y + who.size().y / 2.0);
+            for (galley, (logo, room)) in [(who, first), (link, (None, 0.0)), (whom, second)] {
+                if let Some(logo) = logo {
+                    look::ai_mark(ui.painter(), pos2(x + 6.0 * k, middle), 12.0 * k, logo);
+                }
+                let long = galley.size().x;
+                ui.painter().galley(pos2(x + room, start.y), galley, look.text);
+                x += room + long + gap;
+            }
             let words = Rect::from_min_size(pos2(start.x, under), galley.size());
             ui.scope_builder(UiBuilder::new().max_rect(words).layout(Layout::top_down(Align::Min)), |ui| ui.add(egui::Label::new(galley).selectable(true)));
         }
@@ -979,7 +990,7 @@ fn fold(ui: &mut Ui, at: usize, open: &mut std::collections::HashSet<usize>, tit
     }
 }
 
-fn past(name: &str) -> &str {
+pub fn past(name: &str) -> &str {
     match name {
         "Run" => "Ran",
         "Search" => "Searched",
@@ -1011,7 +1022,7 @@ fn tools(ui: &mut Ui, at: usize, parts: &[Part], open: &mut std::collections::Ha
             let Part::Tool { title, detail, output, step, .. } = part else { continue };
             let color = match step {
                 Step::Failed => RED,
-                Step::Doing => YELLOW,
+                Step::Doing => look.text,
                 _ => look.dim,
             };
             ui.add(egui::Label::new(RichText::new(format!("{title}  {detail}")).font(mono(12.0 * k)).color(color)).wrap());
@@ -1288,8 +1299,13 @@ fn input(ui: &mut Ui, card: &mut Card, shown: &mut Shown, acts: &mut Vec<Act>) {
                 }
                 ui.separator();
                 if !efforts.is_empty() {
-                    let row = look::row_with(ui, look::Sign::Icon(Icon::Chart), "Effort", effort_name(&effort), false, Some(Icon::Right));
-                    egui::containers::menu::SubMenu::new().show(ui, &row, |ui| effort_list(ui, &efforts, &effort, acts));
+                    // Codex calls it reasoning, and always has one. Auto is the same as Medium there.
+                    let codex = card.ai == "codex";
+                    let effort = if codex && effort == AUTO { "medium".to_string() } else { effort };
+                    let ultra = (card.ai == "claude").then_some(card.ultra);
+                    let shown = if ultra == Some(true) { format!("{} + Ultracode", effort_name(&effort)) } else { effort_name(&effort).to_string() };
+                    let row = look::row_with(ui, look::Sign::Icon(Icon::Chart), if codex { "Reasoning" } else { "Effort" }, &shown, false, Some(Icon::Right));
+                    egui::containers::menu::SubMenu::new().show(ui, &row, |ui| if codex { reasoning_list(ui, &efforts, &effort, acts) } else { effort_list(ui, &efforts, &effort, ultra, acts) });
                 }
                 let row = look::row_with(ui, look::Sign::Icon(Icon::Lock), "Permissions", card.rights.name(), false, Some(Icon::Right));
                 egui::containers::menu::SubMenu::new().show(ui, &row, |ui| rights_list(ui, card.rights, acts));
@@ -1331,12 +1347,13 @@ fn input(ui: &mut Ui, card: &mut Card, shown: &mut Shown, acts: &mut Vec<Act>) {
 /// A quiet word with a small arrow, that opens a menu.
 fn usage_ring(ui: &mut Ui, usage: &crate::usage::Usage, k: f32, acts: &mut Vec<Act>) {
     let look = now();
-    let used = usage.windows[0].used;
+    let Some(window) = usage.fuller() else { return };
+    let used = window.used;
     let (rect, response) = ui.allocate_exact_size(vec2(20.0, 24.0) * k, Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Usage"));
     let middle = pos2(rect.left() + 8.0 * k, rect.center().y);
     crate::usage::ring(ui, middle, if response.hovered() { 7.4 } else { 6.8 } * k, 2.2 * k, used, crate::usage::color(used));
-    let response = response.on_hover_text(format!("{}: {used:.0}% used", usage.windows[0].name)).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let response = response.on_hover_text(format!("{}: {used:.0}% used", window.name)).on_hover_cursor(egui::CursorIcon::PointingHand);
     egui::Popup::menu(&response).show(|ui| {
         ui.set_width(230.0);
         ui.spacing_mut().item_spacing.y = 5.0;
@@ -1359,14 +1376,54 @@ fn usage_ring(ui: &mut Ui, usage: &crate::usage::Usage, k: f32, acts: &mut Vec<A
     });
 }
 
-fn effort_list(ui: &mut Ui, efforts: &[String], picked: &str, acts: &mut Vec<Act>) {
-    ui.set_width(150.0);
+/// Codex: how long it thinks, each with a word about it.
+fn reasoning_list(ui: &mut Ui, efforts: &[String], picked: &str, acts: &mut Vec<Act>) {
+    ui.set_width(230.0);
+    ui.spacing_mut().item_spacing.y = 2.0;
+    for effort in efforts {
+        let about = match effort.as_str() {
+            "none" | "minimal" => "Fastest",
+            "low" => "Fast answers",
+            "medium" => "Every day",
+            "high" => "Hard problems",
+            "xhigh" => "Harder ones",
+            "max" => "The hardest",
+            _ => "",
+        };
+        if look::menu_row(ui, look::Sign::None, effort_name(effort), about, effort == picked).clicked() {
+            acts.push(Act::PickEffort(effort.clone()));
+            ui.close();
+        }
+    }
+}
+
+fn effort_list(ui: &mut Ui, efforts: &[String], picked: &str, ultra: Option<bool>, acts: &mut Vec<Act>) {
+    ui.set_width(200.0);
     ui.spacing_mut().item_spacing.y = 2.0;
     for effort in std::iter::once(AUTO).chain(efforts.iter().map(String::as_str)) {
         if look::menu_row(ui, look::Sign::None, effort_name(effort), "", effort == picked).clicked() {
             acts.push(Act::PickEffort(effort.to_string()));
             ui.close();
         }
+    }
+    if let Some(mut on) = ultra {
+        ui.separator();
+        let about = "Claude splits big work between many helpers, with any effort. It uses much more of your limit.";
+        ui.horizontal(|ui| {
+            ui.add_space(9.0);
+            ui.label(RichText::new("Ultracode").font(text(13.5)).color(now().text)).on_hover_text(about);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(8.0);
+                if crate::pages::switch(ui, "Ultracode", &mut on) {
+                    acts.push(Act::Ultra(on));
+                }
+            });
+        });
+        ui.horizontal(|ui| {
+            ui.add_space(9.0);
+            ui.label(RichText::new("Uses much more of your limit").font(text(11.5)).color(now().faint));
+        });
+        ui.add_space(3.0);
     }
 }
 
@@ -1378,7 +1435,7 @@ fn effort_name(effort: &str) -> &str {
         "medium" => "Medium",
         "high" => "High",
         "xhigh" => "Extra high",
-        "max" => "Maximum",
+        "max" => "Max",
         other => other,
     }
 }
@@ -1458,7 +1515,7 @@ pub fn frame(ui: &Ui, rect: Rect, card: &Card, picked: bool, k: f32) {
         look::ring(ui.painter(), rect.expand(dark / 2.0), round + dark / 2.0, dark, glow.map(|color| mix(look.back, color, 0.42)));
         look::ring(ui.painter(), rect.shrink(bright / 2.0), round - bright / 2.0, bright, glow);
     } else {
-        let edge = if card.needs_you() { mix(look.line, YELLOW, 0.55) } else { look.line };
+        let edge = if card.needs_you() { mix(look.line, look.text, 0.5) } else { look.line };
         ui.painter().rect_stroke(rect, round, Stroke::new(1.0, edge), StrokeKind::Inside);
     }
 }

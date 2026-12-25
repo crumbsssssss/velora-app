@@ -167,7 +167,7 @@ fn page(ui: &mut Ui, size: Vec2, name: &str) -> Ui {
 }
 
 pub fn password_field(ui: &mut Ui, id: &str, hint: &str, words: &mut String) -> egui::Response {
-    ui.add(egui::TextEdit::singleline(words).id(Id::unique(id)).password(true).font(text(13.5)).desired_width(240.0).margin(egui::Margin::symmetric(10, 7)).hint_text(hint))
+    ui.add(egui::TextEdit::singleline(words).id(Id::unique(id)).password(true).font(text(13.5)).desired_width(260.0).margin(egui::Margin::symmetric(10, 7)).hint_text(hint))
 }
 
 impl Velora {

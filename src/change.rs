@@ -183,7 +183,7 @@ impl Velora {
         let up = if self.notice.is_some() { -140.0 } else { -56.0 };
         let (mut yes, mut no) = (false, false);
         egui::Area::new(Id::unique("offer")).order(egui::Order::Foreground).anchor(egui::Align2::RIGHT_BOTTOM, vec2(-64.0, up)).show(ctx, |ui| {
-            egui::Frame::new().fill(look.raised).stroke(Stroke::new(1.0, mix(look.line, look::YELLOW, 0.5))).corner_radius(12.0).inner_margin(14.0).show(ui, |ui| {
+            egui::Frame::new().fill(look.raised).stroke(Stroke::new(1.0, look.line)).corner_radius(12.0).inner_margin(14.0).show(ui, |ui| {
                 ui.set_width(330.0);
                 ui.spacing_mut().item_spacing.y = 4.0;
                 ui.label(RichText::new(format!("{}: almost no room left", crate::ai::first_line(&chat, 26))).font(bold(13.5)).color(look.text));

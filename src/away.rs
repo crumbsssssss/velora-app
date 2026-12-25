@@ -3,7 +3,7 @@
 use eframe::egui::{self, Color32, CursorIcon, Id, Layout, RichText, Sense, Ui, pos2, vec2};
 
 use crate::app::Velora;
-use crate::look::{self, BLUE, GREEN, Icon, RED, YELLOW, bold, icon_button, mix, now, text};
+use crate::look::{self, Icon, RED, bold, icon_button, mix, now, text};
 use crate::space::{Card, Kind, Part};
 
 const LONG: i64 = 5 * 60; // seconds; a shorter break needs no summary
@@ -13,6 +13,7 @@ const LONG: i64 = 5 * 60; // seconds; a shorter break needs no summary
 pub struct Row {
     pub card: u64,
     pub name: String,
+    pub ai: String,
     pub what: What,
     pub words: String,
 }
@@ -33,7 +34,7 @@ pub struct Away {
 }
 
 fn row(card: &Card, since: i64) -> Option<Row> {
-    let new = |what, words: String| Some(Row { card: card.id, name: card.name.clone(), what, words });
+    let new = |what, words: String| Some(Row { card: card.id, name: card.name.clone(), ai: card.ai.clone(), what, words });
     if let Some(approval) = card.live.approvals.front() {
         return new(What::Needs, format!("Wants a yes: {}", crate::approve::title(approval).0));
     }
@@ -134,10 +135,10 @@ impl Velora {
 
 fn sign(what: What) -> (&'static str, Color32) {
     match what {
-        What::Needs => ("Needs you", YELLOW),
+        What::Needs => ("Needs you", now().text),
         What::Stopped => ("Stopped", RED),
-        What::Works => ("Working", BLUE),
-        What::Done => ("Done", GREEN),
+        What::Works => ("Working", now().dim),
+        What::Done => ("Done", now().dim),
     }
 }
 
@@ -150,12 +151,12 @@ fn show_row(ui: &mut Ui, row: &Row) -> bool {
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}: {word}. {}", row.name, row.words)));
     let warm = look::warm(ui, &response);
     ui.painter().rect_filled(rect, 9.0, mix(look.raised, look.text, 0.06).gamma_multiply(warm));
-    ui.painter().circle_filled(rect.min + vec2(12.0, 16.0), 4.0, color);
+    look::ai_mark(ui.painter(), rect.min + vec2(14.0, 16.0), 14.0, &row.ai);
     let state = ui.painter().layout_no_wrap(word.into(), text(12.0), color);
     let name = ui.painter().layout_job(crate::card::cut_job(&row.name, bold(13.5), look.text, room - state.size().x - 48.0));
-    ui.painter().galley(rect.min + vec2(26.0, 7.0), name, look.text);
+    ui.painter().galley(rect.min + vec2(29.0, 7.0), name, look.text);
     ui.painter().galley(pos2(rect.right() - state.size().x - 10.0, rect.top() + 8.0), state, color);
-    ui.painter().galley(rect.min + vec2(26.0, 27.0), words, look.dim);
+    ui.painter().galley(rect.min + vec2(29.0, 27.0), words, look.dim);
     response.on_hover_cursor(CursorIcon::PointingHand).clicked()
 }
 

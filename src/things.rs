@@ -9,7 +9,7 @@ use crate::space::{Canvas, Card, Kind, Part};
 
 /// Widgets and notes can be wired to a chat. (Cards an AI made belong to their chat already.)
 fn is_thing(card: &Card) -> bool {
-    card.kind == Kind::Note || (card.kind == Kind::Widget && crate::widget::WIDGETS.iter().any(|widget| widget.0 == card.ai))
+    card.kind == Kind::Note || (card.kind == Kind::Widget && (card.ai == crate::media::KEY || crate::widget::WIDGETS.iter().any(|widget| widget.0 == card.ai)))
 }
 
 impl Canvas {
@@ -37,6 +37,10 @@ impl Canvas {
         self.wired(id).filter(|card| is_thing(card)).collect()
     }
 
+    pub fn chats_at(&self, id: u64) -> Vec<u64> {
+        self.wired(id).filter(|card| card.kind == Kind::Chat).map(|card| card.id).collect()
+    }
+
     /// The AIs of the chats that a widget is wired to.
     pub fn ais_at(&self, id: u64) -> Vec<String> {
         self.wired(id).filter(|card| card.kind == Kind::Chat).map(|card| card.ai.clone()).collect()
@@ -61,6 +65,7 @@ fn words(card: &Card, ai: &str, usage: &[(String, crate::usage::Usage)]) -> Stri
             },
             None => "A countdown that isn't set yet.".into(),
         },
+        (_, crate::media::KEY) => crate::media::about(card),
         (_, "clock") => format!("A clock. It is {}.", Local::now().format("%A, %Y-%m-%d %H:%M")),
         _ => {
             let mine: Vec<String> = usage.iter().filter(|(key, _)| key == ai).flat_map(|(_, usage)| &usage.windows).map(|window| format!("{}: {:.0}% used", window.name, window.used)).collect();
@@ -200,9 +205,9 @@ impl crate::app::Velora {
         if !canvas.is_thing(thing) || !canvas.things(chat).iter().any(|card| card.id == thing) {
             return;
         }
-        let name = canvas.card(thing).map(|card| card.name.clone()).unwrap_or_default();
+        let (name, results) = canvas.card(thing).map(|card| (card.name.clone(), card.ai == crate::media::KEY)).unwrap_or_default();
         if let Some(card) = canvas.card_mut(chat) {
-            card.parts.push(Part::Note(format!("Knows \"{name}\" now")));
+            card.parts.push(Part::Note(if results { format!("Its results are on \"{name}\" now") } else { format!("Knows \"{name}\" now") }));
             card.live.new_message = true;
         }
     }

@@ -129,6 +129,7 @@ fn save(app: &mut Harness<'_, Velora>, name: &str) {
 fn pictures() {
     let path = crate::space::data_dir().join("pictures.json");
     let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(path.with_extension("accounts.json"));
     let mut app = Harness::builder().with_size([1912.0, 1028.0]).with_pixels_per_point(1.0).wgpu().build_eframe(|cc| Velora::new(&cc.egui_ctx, path.clone()));
     save(&mut app, "empty.png");
     example(app.state_mut());
@@ -149,7 +150,9 @@ fn pictures() {
     app.state_mut().open_tab(team);
     view(&mut app, 530.0, 370.0, 1.0);
     let you = std::mem::take(&mut app.state_mut().saved.you);
-    app.state_mut().door = crate::you::Door::In { name: you.clone(), plan: "Pro".into() };
+    save(&mut app, "welcome pick.png");
+    app.state_mut().accounts.with = Some("claude".into());
+    app.state_mut().came("claude", crate::you::Door::In { name: you.clone(), plan: "Pro".into() });
     save(&mut app, "welcome.png");
     app.state_mut().splash = Some(0.55);
     save(&mut app, "loading.png");
@@ -157,6 +160,13 @@ fn pictures() {
     app.state_mut().door = crate::you::Door::Out(String::new());
     save(&mut app, "welcome out.png");
     app.state_mut().saved.you = "Sunny".into();
+    app.state_mut().accounts.with = None;
+    app.state_mut().save();
+    let one = |id, name: &str, ai: &str| crate::accounts::Account { id, name: name.into(), ai: ai.into(), face: None };
+    app.state_mut().accounts.all = vec![one(0, "Sunny", "claude"), one(1, "Work", "codex"), one(2, "School", "")];
+    app.state_mut().accounts.out = true;
+    save(&mut app, "accounts.png");
+    app.state_mut().accounts.out = false;
     app.state_mut().saved.wall_done = false;
     save(&mut app, "wallpaper.png");
     app.state_mut().saved.wall_done = true;
@@ -364,8 +374,8 @@ fn pictures() {
     // Pulling a wire away takes it off; a small touch doesn't.
     let way = app.state_mut().way_of(ids[0], gemini);
     let many = app.state_mut().canvas().links.len();
-    for (by, left) in [(12.0, many), (150.0, many - 1)] {
-        let spot = way[way.len() * 4 / 5];
+    for (by, left, part) in [(12.0, many, 0.97), (150.0, many, 0.5), (150.0, many - 1, 0.97)] {
+        let spot = way[((way.len() - 1) as f32 * part) as usize];
         app.event(eframe::egui::Event::PointerMoved(spot));
         app.run_steps(3);
         app.event(eframe::egui::Event::PointerButton { pos: spot, button: eframe::egui::PointerButton::Primary, pressed: true, modifiers: Default::default() });
@@ -375,11 +385,11 @@ fn pictures() {
             app.step();
         }
         if by > 100.0 {
-            save(&mut app, "pulling.png");
+            save(&mut app, if part < 0.9 { "bending.png" } else { "pulling.png" });
         }
         app.event(eframe::egui::Event::PointerButton { pos: spot - eframe::egui::vec2(0.0, by), button: eframe::egui::PointerButton::Primary, pressed: false, modifiers: Default::default() });
-        app.run_steps(3);
-        assert_eq!(app.state_mut().canvas().links.len(), left, "pulled by {by}");
+        app.run_steps(if part < 0.9 { 240 } else { 3 });
+        assert_eq!(app.state_mut().canvas().links.len(), left, "pulled by {by} at {part}");
     }
     // The end hangs loose now. Put on another chat, it connects there.
     app.event(eframe::egui::Event::PointerMoved(eframe::egui::pos2(1000.0, 90.0)));
@@ -1178,7 +1188,7 @@ fn new_pictures() {
         app.state_mut().see_all = true;
         app.run_steps(60);
         let (claude, codex) = (find(&app, "claude"), find(&app, "codex"));
-        let row = |card, name: &str, what, words: &str| Row { card, name: name.into(), what, words: words.into() };
+        let row = |card, name: &str, what, words: &str| Row { card, name: name.into(), ai: "claude".into(), what, words: words.into() };
         app.state_mut().away.open = Some((47 * 60, vec![
             row(claude, "Snake game", What::Needs, "Wants a yes: Run cargo add rand"),
             row(codex, "Tests", What::Stopped, "The folder isn't there. Pick another one at the top right of this chat."),
@@ -1354,6 +1364,58 @@ fn new_pictures() {
         app.state_mut().see_all = true;
         app.run_steps(20);
         save(&mut app, "panel.png");
+    }
+    if want("efforts") {
+        for (ai, model, row, name) in [("claude", "Sonnet 5.6", "Effort", "effort claude.png"), ("codex", "6 Luna", "Reasoning", "effort codex.png")] {
+            let mut app = stage();
+            let id = find(&app, ai);
+            let card = app.state_mut().card(id).unwrap();
+            card.ultra = true;
+            card.live.models.iter_mut().for_each(|model| model.efforts = ["low", "medium", "high", "xhigh", "max"].map(String::from).to_vec());
+            app.state_mut().canvas().cards.retain(|card| card.id == id);
+            app.state_mut().see_all = true;
+            app.run_steps(60);
+            app.get_by_label(model).click();
+            app.run_steps(4);
+            app.get_by_label(row).hover();
+            app.run_steps(20);
+            save(&mut app, name);
+        }
+    }
+    if want("results") {
+        let mut app = stage();
+        let (claude, codex) = (find(&app, "claude"), find(&app, "codex"));
+        app.state_mut().canvas().cards.retain(|card| [claude, codex].contains(&card.id));
+        let folder = std::path::PathBuf::from("target/pictures").canonicalize().unwrap();
+        let time = chrono::Utc::now().timestamp();
+        let card = app.state_mut().card(claude).unwrap();
+        (card.live.since, card.live.approvals, card.live.queue) = (None, Default::default(), Default::default());
+        card.parts.push(Part::Said("The start page has a **new picture** now, and the snake moves at the same speed on every computer.\n\n- Changed the step in `snake.rs`\n- Drew the start page".into()));
+        card.parts.push(Part::Done { seconds: 48, at: time - 150, files: 2 });
+        card.made = ["walls.png", "setup.png"].map(|name| folder.join(name)).to_vec();
+        card.made.push(std::path::PathBuf::from("src/scene.rs").canonicalize().unwrap());
+        let rect = app.state_mut().card(codex).unwrap().rect();
+        let empty = app.state_mut().add(Kind::Widget, crate::media::KEY, eframe::egui::pos2(rect.right() + 900.0, rect.center().y));
+        let id = app.state_mut().add(Kind::Widget, crate::media::KEY, eframe::egui::pos2(rect.right() + 330.0, rect.center().y));
+        for chat in [claude, codex] {
+            app.state_mut().canvas().wire(chat, id);
+        }
+        app.state_mut().picked = Some(id);
+        app.state_mut().see_all = true;
+        app.run_steps(140);
+        save(&mut app, "results.png");
+        app.state_mut().canvas().remove(empty);
+        app.state_mut().card(id).unwrap().text = String::new();
+        app.state_mut().card(claude).unwrap().made.clear();
+        app.state_mut().see_all = true;
+        app.run_steps(60);
+        save(&mut app, "results words.png");
+        // The menu to add something: every AI has a sign.
+        app.state_mut().add_at = Some((eframe::egui::pos2(500.0, 80.0), eframe::egui::Pos2::ZERO));
+        app.run_steps(4);
+        app.get_by_label("More AIs").click();
+        app.run_steps(10);
+        save(&mut app, "all ais.png");
     }
     // `ONLY=video VIDEO=file.mp4 PREVIEW=1`: a video in its card, with the real browser.
     if let (true, Ok(video)) = (std::env::var("ONLY").is_ok_and(|only| only == "video"), std::env::var("VIDEO")) {

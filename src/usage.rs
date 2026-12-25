@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::ai::{Ai, Link, Model, text as string};
 use crate::app::Velora;
-use crate::look::{CLAUDE, Icon, bold, icon_button, mix, now, text};
+use crate::look::{Icon, bold, icon_button, mix, now, text};
 
 /// One limit: "Current session, 24% used, resets in 3 h".
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -42,7 +42,7 @@ pub enum News {
     Team(std::path::PathBuf), // the folder for a new team
     Found(crate::addons::Found),
     Help(crate::help::HelpNews),
-    Door(crate::you::Door),
+    Door(String, crate::you::Door),
     Face(std::path::PathBuf),
     Wall(std::path::PathBuf),
     Old(Vec<crate::chats::Old>),
@@ -176,6 +176,21 @@ pub fn color(used: f32) -> Color32 {
     }
 }
 
+impl Usage {
+    /// The limit that is in your way first: the 5 hours, or the week when more of that is used.
+    pub fn fuller(&self) -> Option<&Window> {
+        self.windows.iter().take(2).reduce(|first, other| if other.used > first.used { other } else { first })
+    }
+}
+
+#[test]
+fn the_ring_shows_the_fuller_limit() {
+    let window = |name: &str, used| Window { name: name.into(), used, resets: None };
+    let name = |five, week| Usage { windows: vec![window("5 hours", five), window("Week", week)], ..Default::default() }.fuller().unwrap().name.clone();
+    assert_eq!([name(4.0, 95.0), name(60.0, 20.0), name(30.0, 30.0)], ["Week", "5 hours", "5 hours"]);
+    assert!(Usage::default().fuller().is_none());
+}
+
 /// How full it is, in words: gray like on Claude's page, until it gets full.
 /// A ring that is as full as your limit.
 pub fn ring(ui: &Ui, middle: egui::Pos2, radius: f32, thick: f32, used: f32, color: Color32) {
@@ -269,7 +284,7 @@ impl Velora {
                 News::Shared(new) => self.share = Some(crate::share::Open::In(new)),
                 News::Versions(found) => self.found_versions(found),
                 News::Loaded(file) => self.loaded_new(file, ctx),
-                News::Door(door) => self.door = door,
+                News::Door(ai, door) => self.came(&ai, door),
                 News::Face(picture) => {
                     // A copy, so that your picture stays when you move or delete the file.
                     let kind = picture.extension().map_or("png".into(), |kind| kind.to_string_lossy().to_lowercase());
@@ -326,8 +341,8 @@ impl Velora {
         ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
         let usage = self.limits.iter().find(|(key, _)| key == "claude").map(|(_, usage)| usage.clone());
         ui.horizontal(|ui| {
-            let (dot, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
-            ui.painter().circle_filled(dot.center(), 5.0, CLAUDE);
+            let (dot, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
+            crate::look::ai_mark(ui.painter(), dot.center(), 17.0, "claude");
             ui.label(RichText::new("Claude").font(bold(if all { 16.0 } else { 14.0 })).color(look.text));
             if let Some(plan) = usage.as_ref().map(|usage| &usage.plan).filter(|plan| !plan.is_empty()) {
                 let at = ui.cursor().left_center();
@@ -388,8 +403,8 @@ impl Velora {
         ui.add_space(2.0);
         for (ai, plan) in self.plans() {
             let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), if all { 26.0 } else { 22.0 }), Sense::hover());
-            ui.painter().circle_filled(pos2(rect.left() + 5.0, rect.center().y), 4.0, ai.color);
-            ui.painter().text(pos2(rect.left() + 18.0, rect.center().y), egui::Align2::LEFT_CENTER, &ai.name, text(13.5), look.text);
+            crate::look::ai_mark(ui.painter(), pos2(rect.left() + 8.0, rect.center().y), 14.0, &ai.key);
+            ui.painter().text(pos2(rect.left() + 23.0, rect.center().y), egui::Align2::LEFT_CENTER, &ai.name, text(13.5), look.text);
             ui.painter().text(rect.right_center(), egui::Align2::RIGHT_CENTER, plan, text(13.0), look.dim);
         }
         if all {

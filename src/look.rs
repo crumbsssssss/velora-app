@@ -34,7 +34,7 @@ pub const FABRICS: [Fabric; 12] = [
     Fabric { name: "Wine", back: rgb(0x140E11), side: rgb(0x110C0E), card: rgb(0x1D1519), raised: rgb(0x2B2026), line: rgb(0x3D2E35), text: rgb(0xF1E9E4), dim: rgb(0xB3A3A5), faint: rgb(0x7D6C70), main: rgb(0xEEDFCB), high: rgb(0xEEDFCB), glow: glow(0xF7C2C9, 0xE0738E, 0xB63A5E, 0x7A1F45) },
     Fabric { name: "Graphite", back: rgb(0x111214), side: rgb(0x0D0E10), card: rgb(0x191B1E), raised: rgb(0x26292E), line: rgb(0x34383F), text: rgb(0xECECEA), dim: rgb(0xA6A8AC), faint: rgb(0x72757B), main: rgb(0xE6E3DA), high: rgb(0xE6E3DA), glow: glow(0xE6EAF2, 0xAEB8CB, 0x7886A3, 0x4C5874) },
     // Smooth cool greys with a deep blue outline.
-    Fabric { name: "Midnight", back: rgb(0x1B1C20), side: rgb(0x151619), card: rgb(0x1D1E22), raised: rgb(0x292A2F), line: rgb(0x33343A), text: rgb(0xF0F1F4), dim: rgb(0xAAACB4), faint: rgb(0x787B85), main: rgb(0xD5DAFB), high: rgb(0xBCC5FB), glow: glow(0xB9C4FF, 0x6F83FF, 0x3E4DE6, 0x272F9E) },
+    Fabric { name: "Midnight", back: rgb(0x1B1C20), side: rgb(0x151619), card: rgb(0x1D1E22), raised: rgb(0x292A2F), line: rgb(0x33343A), text: rgb(0xF0F1F4), dim: rgb(0xAAACB4), faint: rgb(0x787B85), main: rgb(0xE4E5E9), high: rgb(0xD2D4DA), glow: glow(0xB9C4FF, 0x6F83FF, 0x3E4DE6, 0x272F9E) },
     Fabric { name: "Moss", back: rgb(0x0E1210), side: rgb(0x0B0E0C), card: rgb(0x161C18), raised: rgb(0x222B25), line: rgb(0x303C34), text: rgb(0xEAEEE6), dim: rgb(0xA3AFA5), faint: rgb(0x6C7A70), main: rgb(0xE3E8D2), high: rgb(0xE3E8D2), glow: glow(0xD3F0C4, 0x86CB8E, 0x44995F, 0x1F6650) },
     // These come with a wallpaper that moves: see scene.rs.
     Fabric { name: "Christmas", back: rgb(0x101B2E), side: rgb(0x0C1424), card: rgb(0x16233A), raised: rgb(0x22324E), line: rgb(0x314463), text: rgb(0xF6F1EA), dim: rgb(0xB4BED0), faint: rgb(0x7C8AA3), main: rgb(0xE5484D), high: rgb(0xF4C95D), glow: glow(0xFFF3E6, 0xF0555A, 0xD3222F, 0x1F8A4C) },
@@ -53,7 +53,6 @@ pub const TINTS: [Color32; 6] = [rgb(0xE3C797), rgb(0x8FC79A), rgb(0x6FC3C3), rg
 pub const BLUE: Color32 = Color32::from_rgb(140, 170, 255);
 pub const RED: Color32 = rgb(0xEB7B78);
 pub const GREEN: Color32 = rgb(0x86C495);
-pub const YELLOW: Color32 = rgb(0xE8C268); // something waits for you
 
 /// The number of the theme with your own colours. (Far away, so that new themes don't take its place.)
 pub const OWN_THEME: usize = 99;
@@ -182,7 +181,7 @@ pub fn use_fabric(ctx: &egui::Context, number: usize) {
         v.menu_corner_radius = CornerRadius::same(10);
         v.extreme_bg_color = look.raised;
         v.selection.bg_fill = mix(look.raised, look.high, 0.3);
-        v.selection.stroke = Stroke::new(1.0, look.text);
+        v.selection.stroke = Stroke::new(1.0, look.dim); // also the frame of the field you type in
         v.popup_shadow = egui::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(130) };
         v.window_shadow = v.popup_shadow;
         for (state, fill) in [(&mut v.widgets.inactive, look.raised), (&mut v.widgets.hovered, mix(look.raised, look.text, 0.08)), (&mut v.widgets.active, mix(look.raised, look.text, 0.14)), (&mut v.widgets.open, look.raised)] {
@@ -258,9 +257,9 @@ pub fn fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts);
 }
 
-/// The logo of an AI in the grey of the theme, or a dot when there is none.
+/// The logo of an AI in the grey of the theme, or its first letter when there is none.
 pub fn ai_sign(key: &str) -> Sign {
-    let dot = Sign::Dot(mix(now().dim, now().text, 0.4));
+    let letter = Sign::Letter(key.chars().find(|c| c.is_alphanumeric()).unwrap_or('?').to_ascii_uppercase());
     let logo = match key {
         "claude" => 57442,
         "codex" => 57712,
@@ -274,9 +273,9 @@ pub fn ai_sign(key: &str) -> Sign {
         "goose" => 57554,
         "cline" => 57444,
         "hermes" => 57698,
-        _ => return dot,
+        _ => return letter,
     };
-    char::from_u32(logo).map_or(dot, Sign::Logo)
+    char::from_u32(logo).map_or(letter, Sign::Logo)
 }
 
 fn ai_logo(painter: &Painter, at: Pos2, size: f32, logo: char, color: Color32) {
@@ -285,16 +284,28 @@ fn ai_logo(painter: &Painter, at: Pos2, size: f32, logo: char, color: Color32) {
     painter.galley(at - galley.mesh_bounds.center().to_vec2(), galley, color);
 }
 
+/// A small tile with a letter, as big as the logos.
+fn ai_letter(painter: &Painter, at: Pos2, size: f32, letter: char, color: Color32) {
+    painter.rect_filled(Rect::from_center_size(at, Vec2::splat(size * 0.94)), size * 0.26, color);
+    let galley = painter.layout_no_wrap(letter.into(), bold(size * 0.66), now().back);
+    painter.galley(at - galley.mesh_bounds.center().to_vec2(), galley, now().back);
+}
+
 /// The sign of an AI in front of its name, outside of a menu.
 pub fn show_sign(ui: &mut Ui, sign: &Sign) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::hover());
     paint_sign(ui.painter(), rect.center(), 18.0, sign, mix(now().dim, now().text, 0.4));
 }
 
+/// The logo of an AI in plain grey, somewhere in a row.
+pub fn ai_mark(painter: &Painter, at: Pos2, size: f32, key: &str) {
+    paint_sign(painter, at, size, &ai_sign(key), mix(now().dim, now().text, 0.4));
+}
+
 pub fn paint_sign(painter: &Painter, at: Pos2, size: f32, sign: &Sign, color: Color32) {
     match sign {
         Sign::Logo(logo) => ai_logo(painter, at, size, *logo, color),
-        Sign::Dot(_) => _ = painter.circle_filled(at, size * 0.25, color),
+        Sign::Letter(letter) => ai_letter(painter, at, size, *letter, color),
         _ => {}
     }
 }
@@ -839,8 +850,15 @@ pub fn logo(painter: &Painter, rect: Rect) {
 /// How long the logo stays happy after you pet it, in seconds.
 const HAPPY: f32 = 2.8;
 
-/// The logo at the top left. Click it to pet it: it wiggles and blushes, and pink hearts float up.
+/// A logo that stands still. Click it to pet it: it wiggles and blushes, and pink hearts float up.
 pub fn pet(ui: &Ui, rect: Rect, response: &Response) {
+    if !happy(ui, rect, response) {
+        logo(ui.painter(), rect);
+    }
+}
+
+/// Draws it while it is being petted. False: nobody pets it, so it still has to be drawn.
+fn happy(ui: &Ui, rect: Rect, response: &Response) -> bool {
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Pet the logo"));
     let (id, time) = (response.id.with("pet"), ui.input(|input| input.time));
     let since = ui.data(|data| data.get_temp::<f64>(id)).map_or(HAPPY, |start| (time - start) as f32);
@@ -850,11 +868,14 @@ pub fn pet(ui: &Ui, rect: Rect, response: &Response) {
         ui.data_mut(|data| data.insert_temp(id, time));
     }
     if since >= HAPPY {
-        return logo(ui.painter(), rect);
+        return false;
     }
     ui.ctx().request_repaint();
     petted(ui.painter(), rect, since);
-    hearts(&ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, id)), rect, since);
+    // (The hearts are above everything, also when the canvas is being zoomed.)
+    let place = ui.ctx().layer_transform_to_global(ui.layer_id()).unwrap_or_default();
+    hearts(&ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, id)), place * rect, since);
+    true
 }
 
 /// How it looks while you pet it: a wiggle, happy eyes and red cheeks. `since`: seconds.
@@ -962,8 +983,14 @@ pub enum Mood {
     Happy,
 }
 
-/// The mascot: the logo, alive. It blinks, looks at your mouse, and hops while an AI works.
+/// The mascot: the logo, alive. It blinks, looks at your mouse, and hops while an AI works. You can pet it, but not while it works.
 pub fn mascot(ui: &Ui, rect: Rect, mood: Mood) {
+    if mood != Mood::Busy {
+        let response = ui.interact(rect, ui.id().with("mascot"), Sense::click());
+        if happy(ui, Rect::from_center_size(rect.center(), rect.size() / 1.1), &response) {
+            return;
+        }
+    }
     let time = ui.input(|input| input.time);
     let size = rect.width();
     let mut middle = rect.center();
@@ -1032,7 +1059,7 @@ pub fn face(painter: &Painter, center: Pos2, size: f32, name: &str) {
 pub enum Sign {
     None,
     Icon(Icon),
-    Dot(Color32),
+    Letter(char), // of an AI without a logo
     Logo(char), // of an AI
 }
 
@@ -1059,7 +1086,7 @@ pub fn row_with(ui: &mut Ui, sign: Sign, name: &str, right: &str, picked: bool, 
     match sign {
         Sign::None => {}
         Sign::Icon(what) => lively(ui.painter(), at, 14.0, what, mix(look.dim, look.text, warm), warm, pressed),
-        Sign::Dot(color) => _ = ui.painter().circle_filled(at, 3.5 + 1.2 * warm, color),
+        Sign::Letter(letter) => ai_letter(ui.painter(), at, 16.0 + warm, letter, mix(look.dim, look.text, 0.4 + 0.6 * warm)),
         Sign::Logo(logo) => ai_logo(ui.painter(), at, 15.0 + warm, logo, mix(mix(look.dim, look.text, 0.4), look.text, warm)),
     }
     ui.painter().galley(egui::pos2(rect.left() + left + 2.0 * warm, rect.center().y - galley.size().y / 2.0), galley, look.text);
@@ -1222,5 +1249,20 @@ mod tests {
         assert_eq!(job.text, "a b c d 2 * 3");
         assert_eq!(links, [(6..7, "https://e.f".to_string())]);
         inline("half **open `and [broken", 13.0, Color32::WHITE, 100.0);
+    }
+}
+
+#[test]
+fn every_mascot_can_be_petted_but_not_while_it_works() {
+    for (mood, pets) in [(Mood::Calm, true), (Mood::Happy, true), (Mood::Busy, false)] {
+        let mut app = egui_kittest::Harness::new_ui(move |ui| mascot(ui, Rect::from_min_size(egui::pos2(40.0, 40.0), Vec2::splat(60.0)), mood));
+        let pos = egui::pos2(70.0, 70.0);
+        app.event(egui::Event::PointerMoved(pos));
+        app.run_steps(2);
+        app.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() });
+        app.run_steps(4);
+        // The pink hearts are on a layer of their own, above everything.
+        let pink = |shape: &egui::Shape| matches!(shape, egui::Shape::Mesh(mesh) if mesh.vertices.iter().any(|vertex| vertex.color.r() > 200 && vertex.color.b() > 100 && vertex.color.g() < 120));
+        assert_eq!(app.output().shapes.iter().any(|shape| pink(&shape.shape)), pets, "{mood:?}");
     }
 }

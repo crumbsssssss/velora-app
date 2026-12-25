@@ -61,6 +61,9 @@ const MORE: [Row; 16] = [
 pub const CLAUDE: Color32 = Color32::from_rgb(216, 119, 87); // Claude is always orange
 pub const CODEX: Color32 = Color32::from_rgb(140, 170, 255); // and Codex always blue
 
+/// Not offered any more. Who has one on this computer, or a chat with it, keeps it.
+pub const QUIET: [&str; 7] = ["opencode", "auggie", "junie", "kiro", "cline", "qoder", "antigravity"];
+
 /// Every AI Velora knows, and the ones you added yourself (addons.rs).
 pub fn all() -> Vec<Ai> {
     let ai = |key: &str, name: &str, speaks, programs: &str, args: &str, env: &[(&str, &str)], color, site: &str| Ai {
@@ -238,6 +241,7 @@ pub struct Order {
     pub text: String,
     pub model: String,
     pub effort: String,
+    pub ultra: bool, // Claude's Ultracode, next to any effort
     pub folder: PathBuf,
     pub session: Option<String>, // the chat to carry on
     pub copy: bool,              // leave the old chat how it is

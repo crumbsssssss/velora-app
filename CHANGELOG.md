@@ -1,5 +1,41 @@
 # What's new
 
+## 2.9.0 (26 December 2026)
+
+**New**
+
+- Sign in with any AI you have on your computer, not only Claude.
+- More than one account: click your name, then Add an account. Each has its own chats, settings and memory. A password is up to you.
+- Log out, and pick who is there the next time.
+- Ultracode for Claude: a switch under Effort that works with any effort. It uses much more of your limit.
+- Codex has its own list, Reasoning, with a word about each step.
+
+**Gone**
+
+- The card "Claude app" is not in the menu any more. Cards you already have keep working.
+- OpenCode, Auggie, Junie, Kiro, Cline, Qoder and Antigravity are not offered any more. If you have one of them, it stays.
+
+## 2.8.0 (26 December 2026)
+
+**New**
+
+- The Results card takes the place of Photos and videos. Pull a wire from a chat to it, and it shows the last answer, what the AI did, the files it made, and its pictures and videos. Many chats can share one card.
+- Your old Photos and videos cards become Results cards and keep their files.
+
+## 2.7.2 (26 December 2026)
+
+**New**
+
+- You can pet the mascot everywhere, not only the logo at the top left.
+- Drag a wire in its middle and it bends, without coming off. To take it off, pull near one of its ends.
+- When AIs write to each other, their logos stand next to their names.
+
+**Better**
+
+- The small ring under a chat shows the week when more of that is used than of the 5 hours.
+- Send to everyone, search, teams, tasks and "While you were away" show the logos of the AIs instead of coloured dots.
+- Less yellow, blue and green: ticks, buttons and words are calm greys, also in the theme Midnight.
+
 ## 2.7.1 (25 December 2026)
 
 **New**

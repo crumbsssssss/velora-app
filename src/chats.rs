@@ -269,10 +269,10 @@ impl Velora {
     }
 
     /// The other chats in Velora, for the menu at the name of a chat.
-    pub fn chat_list(&self) -> Vec<(u64, String, eframe::egui::Color32)> {
+    pub fn chat_list(&self) -> Vec<(u64, String, String)> {
         let mut chats: Vec<_> = self.saved.canvases.iter().flat_map(|canvas| canvas.cards.iter().map(move |card| (canvas.used, card))).filter(|(_, card)| card.kind == Kind::Chat && !card.parts.is_empty()).collect();
         chats.sort_by_key(|(used, card)| (std::cmp::Reverse(*used), card.id));
-        chats.into_iter().map(|(_, card)| (card.id, card.name.clone(), self.color(card))).collect()
+        chats.into_iter().map(|(_, card)| (card.id, card.name.clone(), card.ai.clone())).collect()
     }
 
     /// This place now shows another chat.

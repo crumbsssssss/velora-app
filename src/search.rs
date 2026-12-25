@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Align, Color32, Id, Layout, Rect, RichText, Sense, Ui, pos2, text::LayoutJob, vec2};
+use eframe::egui::{self, Align, Id, Layout, Rect, RichText, Sense, Ui, pos2, text::LayoutJob, vec2};
 
 use crate::app::Velora;
 use crate::look::{self, Icon, bold, icon_button, mix, now, text};
@@ -20,7 +20,7 @@ pub struct Hit {
     place: String, // the canvas it is on; empty: it fills the window
     who: String,
     line: [String; 3], // before, the words, after
-    color: Color32,
+    ai: String,
     when: i64,
 }
 
@@ -105,7 +105,7 @@ impl Velora {
         for canvas in &self.saved.canvases {
             for card in canvas.cards.iter().filter(|card| card.kind != Kind::Agent) {
                 let place = if canvas.solo { String::new() } else { canvas.name.clone() };
-                all.extend(in_card(card, find).into_iter().map(|(part, who, line, when)| Hit { canvas: canvas.id, card: card.id, part, chat: card.name.clone(), place: place.clone(), who, line, color: self.color(card), when }));
+                all.extend(in_card(card, find).into_iter().map(|(part, who, line, when)| Hit { canvas: canvas.id, card: card.id, part, chat: card.name.clone(), place: place.clone(), who, line, ai: card.ai.clone(), when }));
             }
         }
         // Names first, then the newest messages.
@@ -197,8 +197,8 @@ fn hit_row(ui: &mut Ui, hit: &Hit, on: bool) -> egui::Response {
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, format!("{}: {}{}{}", hit.chat, hit.line[0], hit.line[1], hit.line[2])));
     let warm = look::warm(ui, &response).max(if on { 0.8 } else { 0.0 });
     ui.painter().rect_filled(rect, 9.0, mix(look.raised, look.text, 0.08 * warm));
-    ui.painter().circle_filled(rect.min + vec2(14.0, 16.0), 4.0, hit.color);
-    let (left, wide) = (rect.left() + 26.0, rect.width() - 36.0);
+    look::ai_mark(ui.painter(), rect.min + vec2(15.0, 16.0), 14.0, &hit.ai);
+    let (left, wide) = (rect.left() + 30.0, rect.width() - 40.0);
     let ago = if hit.when > 0 { crate::shell::ago(chrono::Utc::now().timestamp() - hit.when) } else { String::new() };
     let ago = ui.painter().layout_no_wrap(ago, text(11.5), look.faint);
     let mut head = LayoutJob::default();

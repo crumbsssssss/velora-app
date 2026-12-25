@@ -16,7 +16,7 @@ const MOST: usize = 4; // helpers of one chat at the same time
 /// The shared memory of a project is a text file of Velora, one for each folder. Nothing is put in the project itself.
 pub fn project_file(folder: &Path) -> PathBuf {
     let sum: String = Sha256::digest(folder.to_string_lossy().to_lowercase().as_bytes()).iter().take(8).map(|byte| format!("{byte:02x}")).collect();
-    data_dir().join("projects").join(format!("{sum}.md"))
+    crate::accounts::own("projects").join(format!("{sum}.md"))
 }
 
 pub fn project_memory(folder: &Path) -> String {
@@ -33,7 +33,7 @@ pub fn project_note(folder: &Path, who: &str, fact: &str) -> Result<(), String> 
     if old.chars().count() + fact.chars().count() > MOST_MEMORY {
         return Err("the memory of this project is full".into());
     }
-    let written = std::fs::create_dir_all(data_dir().join("projects")).and_then(|()| std::fs::write(&file, format!("{old}- {} (from {who})\n", fact.trim())));
+    let written = std::fs::create_dir_all(crate::accounts::own("projects")).and_then(|()| std::fs::write(&file, format!("{old}- {} (from {who})\n", fact.trim())));
     written.map_err(|error| error.to_string())
 }
 

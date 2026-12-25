@@ -31,7 +31,7 @@ Windows only for now. Download `Velora-Canvas-Setup.exe` from the releases page 
 
 At least one AI program, installed and signed in: [Claude Code](https://claude.com/claude-code), [Codex](https://openai.com/codex), or another one from the list in Settings. Velora uses the sign-ins you already have there and never asks for their passwords or keys.
 
-Claude Code needs a paid Claude plan. With a free account, the card "Claude app" opens your message in Claude's own app, and you paste the answer back.
+Claude Code needs a paid Claude plan.
 
 ## Build it
 
