@@ -55,6 +55,7 @@ mod change;
 mod draw;
 mod preview;
 mod media;
+mod more;
 mod panel;
 mod you;
 mod tour;

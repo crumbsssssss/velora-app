@@ -95,6 +95,8 @@ pub struct Live {
     pub page: Option<String>, // the last answer made this page: it can run in a preview
     pub runs: bool, // for a preview
     pub view: Option<crate::preview::View>,
+    pub wired: usize, // how many chats are wired to this widget
+    pub seen: String, // what it showed last, for the AI
     pub wheel: bool, // the mouse wheel belongs to this card now
     pub media_at: usize, // which photo or video you see
     pub got: (Vec<(u64, usize, usize, usize, bool, bool, String)>, Vec<crate::media::Got>), // for a results card: how its chats were, and what they have to show

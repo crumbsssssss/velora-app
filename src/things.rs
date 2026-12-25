@@ -67,6 +67,7 @@ fn words(card: &Card, ai: &str, usage: &[(String, crate::usage::Usage)]) -> Stri
         },
         (_, crate::media::KEY) => crate::media::about(card),
         (_, "clock") => format!("A clock. It is {}.", Local::now().format("%A, %Y-%m-%d %H:%M")),
+        (_, key) if key != "usage" => crate::more::about(card),
         _ => {
             let mine: Vec<String> = usage.iter().filter(|(key, _)| key == ai).flat_map(|(_, usage)| &usage.windows).map(|window| format!("{}: {:.0}% used", window.name, window.used)).collect();
             if mine.is_empty() { "The user's usage. Nothing is known yet.".into() } else { format!("The user's usage with you. {}.", mine.join(", ")) }
@@ -126,7 +127,7 @@ pub fn tool() -> Value {
         "name": "widget",
         "description": "Reads, changes or adds a widget on the user's canvas: a to-do list, note, countdown, clock or usage. Every change needs a yes from the user, and Velora asks them by itself. So put what belongs together in one call. Reading one that is wired to this chat needs no yes.",
         "inputSchema": {"type": "object", "required": ["action"], "properties": {
-            "name": words("Its name. Can be left out when only one is wired. For new: what it is, one of list, note, countdown, clock, usage."),
+            "name": words("Its name. Can be left out when only one is wired. For new: what it is, one of list, note, countdown, clock, usage, work, focus, buttons, pet, git, github, pc, calendar, weather, music, gif. Only list, note and countdown take a text."),
             "action": {"type": "string", "enum": ["read", "add", "tick", "untick", "remove", "set", "new"], "description": "Lists: add, tick, untick, remove. Notes: add. Countdowns: set. new puts another widget next to this chat, with the text on it."},
             "text": words("The entry of a list, the words for a note, or for a countdown a time like 25 min or 1h 30m, a clock time like 18:30 or a day like 2027-01-01.")}}
     })
@@ -140,7 +141,7 @@ impl crate::app::Velora {
             let small = name.trim().to_lowercase();
             let Some((key, called)) = [("note", "Note")].into_iter().chain(crate::widget::WIDGETS.iter().map(|widget| (widget.0, widget.1))).find(|(key, called)| small == *key || small == called.to_lowercase()) else { return Err("Give as name what it is: list, note, countdown, clock or usage.".into()) };
             let mut try_out = Card { kind: if key == "note" { Kind::Note } else { Kind::Widget }, ai: key.into(), ..Default::default() };
-            if !given.trim().is_empty() && !["clock", "usage"].contains(&key) {
+            if !given.trim().is_empty() && ["note", "list", "countdown"].contains(&key) {
                 change(&mut try_out, if key == "countdown" { "set" } else { "add" }, given)?;
             }
             return Ok((json!({"action": "new", "key": key, "name": called, "text": given}), false));
@@ -173,7 +174,7 @@ impl crate::app::Velora {
             let new = self.add(if key == "note" { Kind::Note } else { Kind::Widget }, key, egui::pos2(beside.right() + 200.0, beside.top() + 100.0));
             self.canvas().wire(chat, new);
             (self.saved.open, self.picked) = (was, picked);
-            let next = if given.trim().is_empty() || ["clock", "usage"].contains(&key) { "read" } else if key == "countdown" { "set" } else { "add" };
+            let next = if given.trim().is_empty() || !["note", "list", "countdown"].contains(&key) { "read" } else if key == "countdown" { "set" } else { "add" };
             (new, next)
         } else {
             (plan["id"].as_u64().unwrap_or(0), action)

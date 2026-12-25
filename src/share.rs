@@ -205,7 +205,7 @@ impl Velora {
             let ai = if kind == Kind::Chat && !self.ais.iter().any(|ai| ai.key == one.ai) { "claude".into() } else { one.ai.clone() };
             let (x, y, w, h) = one.place;
             let name = canvas.free_name(if one.name.is_empty() { "Chat" } else { &one.name });
-            canvas.cards.push(Card { id: *id, kind, name, ai, x, y, w, h, text: one.task.clone(), folder: folder.clone(), ..Default::default() });
+            canvas.cards.push(Card { id: *id, kind, name, ai, x, y, w, h, text: if ["gif", "weather", "github"].contains(&one.ai.as_str()) { String::new() } else { one.task.clone() }, folder: folder.clone(), ..Default::default() });
         }
         if let Some(card) = canvas.cards.first_mut().filter(|_| talk) {
             card.parts = new.talk.iter().map(|(you, words)| if *you { Part::You { text: words.clone(), images: Vec::new(), at: 0 } } else { Part::Said(words.clone()) }).collect();

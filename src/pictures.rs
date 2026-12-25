@@ -1542,8 +1542,8 @@ onkeydown=e=>{{key=e.key;if(e.key=="ArrowRight")x++;if(e.key=="ArrowDown")y++;dr
     // Every icon while the mouse is on it: each column is a little later.
     if want("icons") {
         use crate::look::Icon::*;
-        let all = [Chart, Chat, Canvas, Note, Command, Sidebar, Tasks, Folder, Image, Trash, Keys, Layers, Chip, Clock, Lock, More, Search, Link, Copy, Vault, Pencil, Team, Plug, Tidy, Fit, Grow, Fold, Squares, Send, Help];
-        let mut app = Harness::builder().with_size([1240.0, 760.0]).with_pixels_per_point(1.5).with_step_dt(0.13).wgpu().build_ui(move |ui| {
+        let all = [Chart, Chat, Canvas, Note, Command, Sidebar, Tasks, Folder, Image, Trash, Keys, Layers, Chip, Clock, Lock, More, Search, Link, Copy, Vault, Pencil, Team, Plug, Tidy, Fit, Grow, Fold, Squares, Send, Help, Cards, Widgets, Tasks, Sand, Who, Timer, Calendar, Bolt, Git, Star, Music, Sun, Pulse, Film, Pet, Pause, Before, After];
+        let mut app = Harness::builder().with_size([1240.0, 1240.0]).with_pixels_per_point(1.5).with_step_dt(0.13).wgpu().build_ui(move |ui| {
             let paint = ui.painter();
             paint.rect_filled(ui.max_rect().expand(20.0), 0.0, crate::look::now().back);
             for (i, icon) in all.iter().enumerate() {
@@ -1557,7 +1557,7 @@ onkeydown=e=>{{key=e.key;if(e.key=="ArrowRight")x++;if(e.key=="ArrowDown")y++;dr
         std::fs::create_dir_all("target/pictures").unwrap();
         app.render().unwrap().save("target/pictures/icons moving.png").unwrap();
         // And as a film, for a moving picture.
-        let mut app = Harness::builder().with_size([560.0, 480.0]).with_pixels_per_point(1.0).with_step_dt(0.066).wgpu().build_ui(move |ui| {
+        let mut app = Harness::builder().with_size([560.0, 800.0]).with_pixels_per_point(1.0).with_step_dt(0.066).wgpu().build_ui(move |ui| {
             let time = ui.input(|input| input.time) as f32;
             let paint = ui.painter();
             paint.rect_filled(ui.max_rect().expand(20.0), 0.0, crate::look::now().back);
@@ -1714,6 +1714,51 @@ onkeydown=e=>{{key=e.key;if(e.key=="ArrowRight")x++;if(e.key=="ArrowDown")y++;dr
         save(&mut app, "search found.png");
         let at = app.get_by_label_contains("pineapple level").rect();
         assert!(app.ctx.content_rect().contains_rect(at) && top > 100.0, "the message is in sight: {at:?}");
+    }
+    if want("widgets") {
+        let mut app = stage();
+        // (The chats stay, far away, for the list of who is working.)
+        app.state_mut().canvas().cards.iter_mut().for_each(|card| card.x += 9000.0);
+        let mut at = vec2(0.0, 0.0);
+        let shown = ["work", "focus", "calendar", "buttons", "git", "github", "music", "weather", "pc", "pet"];
+        for (i, key) in shown.iter().enumerate() {
+            at = if i % 5 == 0 { vec2(0.0, at.y + if i == 0 { 0.0 } else { 420.0 }) } else { at + vec2(340.0, 0.0) };
+            let id = app.state_mut().add(Kind::Widget, key, at.to_pos2());
+            let card = app.state_mut().canvas().card_mut(id).unwrap();
+            (card.x, card.y, card.live.born) = (at.x, at.y, None);
+            card.folder = "C:/game".into();
+            card.text = match *key {
+                "calendar" => format!("{} Show the game to Lina", chrono::Local::now().date_naive()),
+                "buttons" => "Check my code\nWhat is left to do?\nExplain it simply".into(),
+                "github" => "sunny/snake".into(),
+                "weather" => "Beirut".into(),
+                _ => String::new(),
+            };
+        }
+        let ctx = app.ctx.clone();
+        for (name, about, words) in [("git", "C:/game", "Add the sounds (2 hours ago)\n## main...origin/main\n M src/snake.rs\n M src/score.rs\n?? sounds/eat.wav\n D old.txt"), ("github", "sunny/snake", "1280 94 25310"), ("weather", "Beirut", "Beirut\n19\nSome clouds\n21\n14\n11"), ("music", "", "on\nSnowy Roads\nThe Lanterns"), ("pc", "", "23 9.4 16.0 212 476")] {
+            crate::more::put(&ctx, name, about, words);
+        }
+        app.state_mut().see_all = false;
+        app.state_mut().picked = None;
+        (app.state_mut().canvas().center, app.state_mut().canvas().zoom) = ((830.0, 380.0), 0.72);
+        app.run_steps(30);
+        save(&mut app, "more widgets.png");
+        app.state_mut().see_all = true;
+        app.run_steps(60);
+        save(&mut app, "far away.png");
+        for name in ["Cards", "Widgets"] {
+            app.state_mut().add_at = Some((eframe::egui::pos2(500.0, 80.0), eframe::egui::Pos2::ZERO));
+            app.run_steps(5);
+            app.get_by_label(name).click();
+            app.run_steps(5);
+            save(&mut app, &format!("menu {name}.png"));
+            let before = app.state_mut().canvas().cards.len();
+            app.get_all_by_label(if name == "Cards" { "Note" } else { "Weather" }).last().unwrap().click();
+            app.run_steps(5);
+            assert_eq!(app.state_mut().canvas().cards.len(), before + 1, "{name}");
+            assert!(app.state().add_at.is_none());
+        }
     }
     if want("menu") {
         let mut app = stage();

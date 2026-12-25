@@ -395,7 +395,7 @@ impl Velora {
         let (turns, command, clock) = ctx.input(|input| (input.events.iter().any(|event| matches!(event, egui::Event::MouseWheel { .. })), input.modifiers.command, input.time));
         if turns {
             if over != self.wheel.over || command != self.wheel.command || clock - self.wheel.last > 0.3 {
-                let words = !command && zoom > 0.5 && over.and_then(|id| self.canvas().card(id)).is_some_and(|card| card.kind == Kind::Note || ["list", crate::live::KEY, crate::free::KEY, crate::preview::KEY, crate::media::KEY].contains(&card.ai.as_str()) || !card.parts.is_empty() || matches!(&card.live.term, Some(Ok(term)) if !term.ended()));
+                let words = !command && zoom > 0.5 && over.and_then(|id| self.canvas().card(id)).is_some_and(|card| card.kind == Kind::Note || ["list", "work", "buttons", "git", "calendar", crate::live::KEY, crate::free::KEY, crate::preview::KEY, crate::media::KEY].contains(&card.ai.as_str()) || !card.parts.is_empty() || matches!(&card.live.term, Some(Ok(term)) if !term.ended()));
                 self.wheel = Wheel { over, words, command, last: clock };
             }
             self.wheel.last = clock;
@@ -944,7 +944,8 @@ impl Velora {
         let Some((screen, place)) = self.add_at else { return };
         let mut pick: Option<(Kind, String)> = None;
         let (mut tidy, mut team, mut draw, mut pen) = (false, false, false, false);
-        let area = egui::Area::new(Id::unique("add")).order(egui::Order::Foreground).fixed_pos(screen).constrain(true).show(ctx, |ui| {
+        let mut sides = Vec::new(); // the rows of the category that is open
+        let area = egui::Area::new(Id::unique("add")).kind(egui::UiKind::Menu).order(egui::Order::Foreground).fixed_pos(screen).constrain(true).show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_width(210.0);
                 ui.spacing_mut().item_spacing.y = 2.0;
@@ -955,45 +956,38 @@ impl Velora {
                             pick = Some((Kind::Chat, ai.key.clone()));
                         }
                     }
-                    // The others are folded, so the menu stays short.
-                    let more = ui.id().with("more");
-                    let mut open: bool = ui.data(|data| data.get_temp(more)).unwrap_or(false);
-                    if !other.is_empty() && menu_row(ui, Sign::Icon(if open { Icon::Down } else { Icon::Right }), "More AIs", "", false).clicked() {
-                        open = !open;
-                        ui.data_mut(|data| data.insert_temp(more, open));
+                    if !other.is_empty() {
+                        sides.push(crate::widget::category(ui, Icon::More, "More AIs", |ui| {
+                            for ai in &other {
+                                if menu_row(ui, look::ai_sign(&ai.key), &ai.name, "Get it", false).clicked() {
+                                    crate::chat::open_web(&ai.site);
+                                }
+                            }
+                        }));
                     }
-                    for ai in other.iter().filter(|_| open) {
-                        if menu_row(ui, look::ai_sign(&ai.key), &ai.name, "Get it", false).clicked() {
-                            crate::chat::open_web(&ai.site);
+                    ui.separator();
+                    sides.push(crate::widget::category(ui, Icon::Cards, "Cards", |ui| {
+                        let cards = [(Icon::Note, "Note", "", Kind::Note, ""), (Icon::Command, "Terminal", "", Kind::Command, ""), (Icon::Forward, "Checkpoint", "A box for what has to be done. Any number of chats can go in and out", Kind::Point, ""), (Icon::Play, "Live preview", "A website or game on this computer, running on the canvas", Kind::Widget, crate::preview::KEY), (Icon::Image, crate::media::NAME, "What your chats answered, did and made", Kind::Widget, crate::media::KEY)];
+                        for (sign, name, hint, kind, key) in cards {
+                            let mut row = menu_row(ui, Sign::Icon(sign), name, "", false);
+                            if !hint.is_empty() {
+                                row = row.on_hover_text(hint);
+                            }
+                            if row.clicked() {
+                                pick = Some((kind, key.into()));
+                            }
                         }
-                    }
-                    ui.separator();
-                    team = menu_row(ui, Sign::Icon(Icon::Team), "A team of AIs", "", false).clicked();
-                    if menu_row(ui, Sign::Icon(Icon::Command), "Terminal", "", false).clicked() {
-                        pick = Some((Kind::Command, String::new()));
-                    }
-                    if menu_row(ui, Sign::Icon(Icon::Forward), "Checkpoint", "", false).on_hover_text("A box for what has to be done. Any number of chats can go in and out").clicked() {
-                        pick = Some((Kind::Point, String::new()));
-                    }
-                    if menu_row(ui, Sign::Icon(Icon::Note), "Note", "", false).clicked() {
-                        pick = Some((Kind::Note, String::new()));
-                    }
-                    draw = menu_row(ui, Sign::Icon(Icon::Square), "Group box", "Shift+drag", false).on_hover_text("Then drag on the canvas, around the chats that belong together").clicked();
-                    if menu_row(ui, Sign::Icon(Icon::Play), "Live preview", "", false).on_hover_text("A website or game on this computer, running on the canvas").clicked() {
-                        pick = Some((Kind::Widget, crate::preview::KEY.into()));
-                    }
-                    if menu_row(ui, Sign::Icon(Icon::Image), crate::media::NAME, "", false).clicked() {
-                        pick = Some((Kind::Widget, crate::media::KEY.into()));
-                    }
-                    pen = menu_row(ui, Sign::Icon(Icon::Pencil), "Draw", "", false).clicked();
-                    ui.separator();
-                    for (key, name, _) in crate::widget::WIDGETS {
-                        if menu_row(ui, Sign::Icon(Icon::Squares), name, "Widget", false).clicked() {
+                        draw = menu_row(ui, Sign::Icon(Icon::Square), "Group box", "Shift+drag", false).on_hover_text("Then drag on the canvas, around the chats that belong together").clicked();
+                    }));
+                    sides.push(crate::widget::category(ui, Icon::Widgets, "Widgets", |ui| {
+                        if let Some(key) = crate::widget::rows(ui) {
                             pick = Some((Kind::Widget, key.into()));
                         }
-                    }
+                    }));
+                    ui.separator();
+                    team = menu_row(ui, Sign::Icon(Icon::Team), "A team of AIs", "", false).clicked();
+                    pen = menu_row(ui, Sign::Icon(Icon::Pencil), "Draw", "", false).clicked();
                     if self.saved.canvases[self.saved.open].cards.len() > 1 {
-                        ui.separator();
                         tidy = menu_row(ui, Sign::Icon(Icon::Tidy), "Tidy up the canvas", "", false).clicked();
                     }
                 });
@@ -1018,7 +1012,7 @@ impl Velora {
         if let Some((kind, ai)) = pick {
             self.add(kind, &ai, place);
             self.add_at = None;
-        } else if ctx.input(|input| input.key_pressed(egui::Key::Escape) || (input.pointer.any_pressed() && !area.response.rect.expand(4.0).contains(input.pointer.interact_pos().unwrap_or_default()))) {
+        } else if ctx.input(|input| input.key_pressed(egui::Key::Escape) || (input.pointer.any_pressed() && !std::iter::once(area.response.rect).chain(sides.iter().flatten().copied()).any(|rect| rect.expand(4.0).contains(input.pointer.interact_pos().unwrap_or_default())))) {
             self.add_at = None;
         }
     }
@@ -1281,6 +1275,7 @@ impl eframe::App for Velora {
         self.others = self.ais.iter().filter(|ai| self.here.contains(&ai.key)).map(|ai| (ai.key.clone(), ai.name.clone(), ai.color)).collect();
         self.chats = self.chat_list();
         self.fill_results();
+        self.run_widgets(ui.ctx());
         #[cfg(test)]
         if self.only_settings {
             return self.settings_inside(ui, true);
@@ -1818,9 +1813,19 @@ fn far_away(ui: &Ui, rect: Rect, card: &Card, color: Color32, stretch: f32) {
     let size = (13.5 / stretch).min(rect.width() / 7.0);
     let (word, state) = card::state(card, color);
     let left = rect.left() + size * 0.9;
-    ui.painter().circle_filled(pos2(left + size * 0.3, rect.top() + size * 1.5), size * 0.36, color);
+    // Its logo or its icon, without colours.
+    let sign = pos2(left + size * 0.35, rect.top() + size * 1.5);
+    match card.kind {
+        Kind::Chat | Kind::Agent => look::ai_mark(ui.painter(), sign, size * 1.05, &card.ai),
+        Kind::Command => icon(ui.painter(), sign, size, Icon::Command, look.dim),
+        Kind::Note => icon(ui.painter(), sign, size, Icon::Note, look.dim),
+        Kind::Widget => icon(ui.painter(), sign, size, crate::widget::sign(&card.ai), look.dim),
+        Kind::Point => icon(ui.painter(), sign, size, Icon::Forward, look.dim),
+    }
+    let state = if word == "Working" { look.text } else { state };
+    let word = if word == "Ready" && !matches!(card.kind, Kind::Chat | Kind::Agent) { "" } else { word };
     let name = ui.painter().layout_job(card::cut_job(&card.name, bold(size), look.text, rect.width() - size * 2.8));
-    ui.painter().galley(pos2(left + size * 1.1, rect.top() + size * 1.5 - name.size().y / 2.0), name, look.text);
+    ui.painter().galley(pos2(left + size * 1.25, rect.top() + size * 1.5 - name.size().y / 2.0), name, look.text);
     ui.painter().text(pos2(left, rect.top() + size * 3.0), Align2::LEFT_CENTER, word, text(size * 0.86), state);
     // What it said last, as grey lines.
     let mut y = rect.top() + size * 4.4;

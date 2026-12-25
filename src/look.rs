@@ -377,6 +377,23 @@ pub enum Icon {
     Circle,
     Eraser,
     Play,
+    Pause,
+    Before,
+    After,
+    Cards,
+    Widgets,
+    Sand,
+    Who,
+    Timer,
+    Calendar,
+    Bolt,
+    Git,
+    Star,
+    Music,
+    Sun,
+    Pulse,
+    Film,
+    Pet,
 }
 
 /// How much the mouse is on something, from 0 to 1. It gets there softly.
@@ -707,6 +724,104 @@ fn icon_turned(painter: &Painter, center: Pos2, size: f32, icon: Icon, color: Co
         Icon::Play => {
             let x = 0.9 * play.wave(6.0, 0.0);
             line(&[(5.0 + x, 3.0), (12.8 + x, 8.0), (5.0 + x, 13.0), (5.0 + x, 3.0), (5.9 + x, 3.6)]);
+        }
+        Icon::Pause => (line(&[(5.5, 3.5), (5.5, 12.5)]), line(&[(10.5, 3.5), (10.5, 12.5)])).0,
+        Icon::Before | Icon::After => {
+            let way = if matches!(icon, Icon::After) { 1.0 } else { -1.0 };
+            let x = play.wave(6.0, 0.0);
+            line(&[(8.0 - 4.0 * way + x, 3.5), (8.0 + 3.0 * way + x, 8.0), (8.0 - 4.0 * way + x, 12.5), (8.0 - 4.0 * way + x, 3.5)]);
+            line(&[(8.0 + 4.6 * way, 3.5), (8.0 + 4.6 * way, 12.5)]);
+        }
+        Icon::Cards => {
+            // The cards fan out.
+            let by = 1.5 * play.open(4.5, 0.0);
+            shape(2.6 - by * 0.6, 5.6 + by * 0.4, 8.2, 7.6, 1.6);
+            line(&[(5.0 + by * 0.4, 3.0 - by * 0.4), (12.0 + by * 0.4, 3.0 - by * 0.4), (13.4 + by * 0.4, 4.4 - by * 0.4), (13.4 + by * 0.4, 10.6 - by * 0.4)]);
+        }
+        Icon::Widgets => {
+            // The four take turns.
+            for (i, (x, y)) in [(2.6, 2.6), (9.0, 2.6), (9.0, 9.0), (2.6, 9.0)].into_iter().enumerate() {
+                let by = 0.9 * play.open(5.0, i as f32 * 1.5);
+                shape(x + by / 2.0, y + by / 2.0, 4.4 - by, 4.4 - by, 1.2);
+            }
+        }
+        Icon::Sand => {
+            line(&[(4.0, 2.8), (12.0, 2.8)]);
+            line(&[(4.0, 13.2), (12.0, 13.2)]);
+            line(&[(5.0, 2.8), (5.0, 5.0), (8.0, 8.0), (11.0, 5.0), (11.0, 2.8)]);
+            line(&[(5.0, 13.2), (5.0, 11.0), (8.0, 8.0), (11.0, 11.0), (11.0, 13.2)]);
+            dot(8.0, 9.0 + 3.0 * (play.time * 1.4).fract(), 0.8 * play.much);
+        }
+        Icon::Who => {
+            // Someone, with a sign that they are busy.
+            ring(6.4, 5.2, 2.4);
+            line(&[(1.9, 13.2), (2.5, 11.0), (4.4, 9.7), (8.4, 9.7), (10.3, 11.0), (10.9, 13.2)]);
+            for i in 0..3 {
+                dot(13.2, 4.0 + 2.8 * i as f32, 0.75 + 0.55 * play.open(6.0, i as f32 * 1.2));
+            }
+        }
+        Icon::Timer => {
+            ring(8.0, 9.0, 4.8);
+            line(&[(6.6, 2.2), (9.4, 2.2)]);
+            let (sin, cos) = (play.time * 3.0 * play.much.floor()).sin_cos();
+            line(&[(8.0, 9.0), (8.0 + 3.0 * sin, 9.0 - 3.0 * cos)]);
+        }
+        Icon::Calendar => {
+            shape(2.8, 3.8, 10.4, 9.4, 1.8);
+            line(&[(2.8, 6.8), (13.2, 6.8)]);
+            line(&[(5.6, 2.4), (5.6, 4.6)]);
+            line(&[(10.4, 2.4), (10.4, 4.6)]);
+            for i in 0..3 {
+                dot(5.4 + 2.6 * i as f32, 10.0 - 0.9 * play.wave(7.0, i as f32), 0.8);
+            }
+        }
+        Icon::Bolt => {
+            let x = 0.7 * play.wave(14.0, 0.0);
+            line(&[(9.2 + x, 2.4), (4.2 + x, 9.0), (7.6 + x, 9.0), (6.8 + x, 13.6), (11.8 + x, 7.0), (8.4 + x, 7.0), (9.2 + x, 2.4)]);
+        }
+        Icon::Git => {
+            ring(4.8, 4.0, 1.6);
+            ring(4.8, 12.0, 1.6);
+            ring(11.4, 5.4, 1.6);
+            line(&[(4.8, 5.6), (4.8, 10.4)]);
+            line(&[(11.4, 7.0), (10.6, 8.4), (8.8, 9.0), (4.8, 9.0)]);
+            dot(4.8, 10.4 - 4.8 * (play.time * 0.9).fract(), 1.1 * play.much);
+        }
+        Icon::Star => {
+            let big = 5.8 + 0.8 * play.wave(6.0, 0.0);
+            let points: Vec<(f32, f32)> = (0..=10).map(|i| (i as f32 * std::f32::consts::PI / 5.0 + 0.15 * play.wave(3.0, 0.0), if i % 2 == 0 { big } else { big * 0.45 })).map(|(angle, far)| (8.0 + far * angle.sin(), 8.4 - far * angle.cos())).collect();
+            line(&points);
+        }
+        Icon::Music => {
+            let y = play.wave(7.0, 0.0);
+            dot(5.0, 12.0 + 0.6 * y, 1.8);
+            dot(11.4, 10.6 - 0.6 * y, 1.8);
+            line(&[(6.4, 12.0 + 0.6 * y), (6.4, 4.2 + 0.4 * y), (12.8, 2.8 - 0.4 * y), (12.8, 10.6 - 0.6 * y)]);
+        }
+        Icon::Sun => {
+            ring(8.0, 8.0, 2.7);
+            for i in 0..8 {
+                let (sin, cos) = (i as f32 * std::f32::consts::FRAC_PI_4 + play.time * 0.8 * play.much.floor()).sin_cos();
+                let far = 6.2 + 0.7 * play.wave(6.0, 0.0);
+                line(&[(8.0 + 4.6 * sin, 8.0 - 4.6 * cos), (8.0 + far * sin, 8.0 - far * cos)]);
+            }
+        }
+        Icon::Pulse => {
+            let high = 1.0 - 0.7 * play.open(8.0, 0.0);
+            line(&[(1.8, 8.4), (4.6, 8.4), (6.2, 8.4 - 5.0 * high), (8.8, 8.4 + 4.6 * high), (10.4, 8.4), (14.2, 8.4)]);
+        }
+        Icon::Film => {
+            shape(2.4, 3.4, 11.2, 9.2, 1.8);
+            let x = 0.8 * play.wave(6.0, 0.0);
+            line(&[(6.6 + x, 5.6), (10.4 + x, 8.0), (6.6 + x, 10.4), (6.6 + x, 5.6)]);
+        }
+        Icon::Pet => {
+            // The V, with its two eyes. It winks.
+            let y = 0.8 * play.wave(7.0, 0.0);
+            line(&[(3.0, 3.6 + y), (8.0, 13.0 + y), (13.0, 3.6 + y), (9.8, 3.6 + y), (8.0, 7.0 + y), (6.2, 3.6 + y), (3.0, 3.6 + y)]);
+            let shut = 0.9 * (1.0 - 0.9 * play.open(4.0, 0.0));
+            line(&[(7.1, 9.2 + y - shut), (7.1, 9.2 + y + shut * 0.4)]);
+            line(&[(8.9, 9.2 + y - shut), (8.9, 9.2 + y + shut * 0.4)]);
         }
         Icon::Plug => {
             let out = 1.0 * play.wave(6.0, 0.0);

@@ -7,7 +7,72 @@ use crate::look::{self, Icon, icon_button, mix, now, text, title};
 use crate::space::Card;
 
 /// What there is: how it is saved, its name, and its size.
-pub const WIDGETS: [(&str, &str, (f32, f32)); 4] = [("clock", "Clock", (240.0, 150.0)), ("list", "To-do list", (280.0, 300.0)), ("countdown", "Countdown", (270.0, 190.0)), ("usage", "Usage", (320.0, 128.0))];
+pub const WIDGETS: [(&str, &str, (f32, f32)); 15] = [
+    ("clock", "Clock", (240.0, 150.0)),
+    ("list", "To-do list", (280.0, 300.0)),
+    ("countdown", "Countdown", (270.0, 190.0)),
+    ("usage", "Usage", (320.0, 128.0)),
+    ("work", "Who's working", (300.0, 260.0)),
+    ("focus", "Focus timer", (290.0, 228.0)),
+    ("calendar", "Calendar", (300.0, 390.0)),
+    ("buttons", "Quick buttons", (300.0, 250.0)),
+    ("git", "Git", (320.0, 250.0)),
+    ("github", "GitHub", (290.0, 162.0)),
+    ("music", "Music", (310.0, 158.0)),
+    ("weather", "Weather", (290.0, 158.0)),
+    ("pc", "PC stats", (280.0, 170.0)),
+    ("gif", "GIF", (300.0, 280.0)),
+    ("pet", "Pet V", (200.0, 220.0)),
+];
+
+/// Its own small picture, which moves when the mouse comes.
+pub fn sign(key: &str) -> Icon {
+    match key {
+        "clock" => Icon::Clock,
+        "list" => Icon::Tasks,
+        "countdown" => Icon::Sand,
+        "usage" => Icon::Chart,
+        "work" => Icon::Who,
+        "focus" => Icon::Timer,
+        "calendar" => Icon::Calendar,
+        "buttons" => Icon::Bolt,
+        "git" => Icon::Git,
+        "github" => Icon::Star,
+        "music" => Icon::Music,
+        "weather" => Icon::Sun,
+        "pc" => Icon::Pulse,
+        "gif" => Icon::Film,
+        "pet" => Icon::Pet,
+        crate::media::KEY => Icon::Image,
+        crate::preview::KEY => Icon::Play,
+        _ => Icon::Squares,
+    }
+}
+
+/// A category in a menu: its rows open at the side. Tells you where they are, so a click there doesn't close the menu.
+pub fn category(ui: &mut Ui, what: Icon, name: &str, rows: impl FnOnce(&mut Ui)) -> Option<egui::Rect> {
+    let row = look::row_with(ui, look::Sign::Icon(what), name, "", false, Some(Icon::Right));
+    let open = egui::containers::menu::SubMenu::new().show(ui, &row, |ui| {
+        ui.set_width(200.0);
+        ui.spacing_mut().item_spacing.y = 2.0;
+        let high = (ui.ctx().content_rect().height() - 60.0).clamp(120.0, 520.0);
+        ui.set_max_height(high);
+        egui::ScrollArea::vertical().max_height(high).min_scrolled_height(high).show(ui, rows);
+    });
+    open.map(|open| open.response.rect)
+}
+
+/// The widgets as rows. Gives you the one you clicked.
+pub fn rows(ui: &mut Ui) -> Option<&'static str> {
+    let mut picked = None;
+    for (key, name, _) in &WIDGETS {
+        if look::menu_row(ui, look::Sign::Icon(sign(key)), name, "", false).clicked() {
+            picked = Some(*key);
+            ui.close();
+        }
+    }
+    picked
+}
 
 pub fn show(ui: &mut Ui, card: &mut Card, usage: &[(String, crate::usage::Usage)], k: f32) {
     match card.ai.as_str() {
@@ -18,11 +83,12 @@ pub fn show(ui: &mut Ui, card: &mut Card, usage: &[(String, crate::usage::Usage)
         "clock" => clock(ui, k),
         "list" => list(ui, card, k),
         "countdown" => countdown(ui, card, k),
-        _ => {
+        "usage" => {
             // As small as what is in it.
             (card.w, card.h) = (card.w.max(300.0), 128.0);
             limits(ui, usage, k);
         }
+        _ => crate::more::show(ui, card, k),
     }
 }
 
@@ -32,6 +98,11 @@ fn high(card: &Card) -> f32 {
         "clock" => 96.0,
         "list" => 150.0,
         "countdown" => 118.0,
+        "work" | "buttons" | "git" => 150.0,
+        "focus" => 158.0,
+        "calendar" => 280.0,
+        "github" | "weather" | "music" | "pc" => 100.0,
+        "gif" | "pet" => 150.0,
         _ => 74.0,
     }
 }
@@ -55,11 +126,14 @@ impl crate::app::Velora {
 
     /// The rows of a menu to add one.
     pub fn widget_rows(&mut self, ui: &mut Ui, start: bool) {
-        for (key, name, _) in WIDGETS {
-            if look::menu_row(ui, look::Sign::Icon(Icon::Squares), name, "Widget", false).clicked() {
-                self.add_widget(key, start);
-                ui.close();
-            }
+        let mut picked = None;
+        if start {
+            egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| picked = rows(ui));
+        } else {
+            category(ui, Icon::Widgets, "Widgets", |ui| picked = rows(ui));
+        }
+        if let Some(key) = picked {
+            self.add_widget(key, start);
         }
     }
 
@@ -145,7 +219,7 @@ fn list(ui: &mut Ui, card: &mut Card, k: f32) {
 }
 
 /// One line to type in. Gives you the words after Enter.
-fn field(ui: &mut Ui, card: u64, hint: &str, k: f32) -> Option<String> {
+pub fn field(ui: &mut Ui, card: u64, hint: &str, k: f32) -> Option<String> {
     let id = Id::unique(("widget field", card));
     let mut typed: String = ui.data(|data| data.get_temp(id)).unwrap_or_default();
     let margin = egui::Margin::symmetric((9.0 * k) as i8, (6.0 * k) as i8);

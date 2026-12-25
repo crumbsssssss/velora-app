@@ -731,7 +731,7 @@ impl Velora {
                 todo.push(what);
             }
         }
-        let widget = big_row(&mut ui, Icon::Squares, "Add a widget", "");
+        let widget = big_row(&mut ui, Icon::Widgets, "Add a widget", "");
         egui::Popup::menu(&widget).show(|ui| {
             ui.set_width(200.0);
             ui.spacing_mut().item_spacing.y = 2.0;

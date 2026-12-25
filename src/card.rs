@@ -178,7 +178,7 @@ pub fn header(ui: &mut Ui, card: &mut Card, shown: &mut Shown, rect: Rect) -> Ve
         Kind::Command => icon(ui.painter(), dot, 13.0 * k, Icon::Command, color),
         Kind::Note => icon(ui.painter(), dot, 13.0 * k, Icon::Note, color),
         Kind::Point => icon(ui.painter(), dot, 13.0 * k, Icon::Forward, color),
-        Kind::Widget => icon(ui.painter(), dot, 12.0 * k, Icon::Squares, color),
+        Kind::Widget => icon(ui.painter(), dot, 12.0 * k, crate::widget::sign(&card.ai), color),
         Kind::Agent | Kind::Chat => {
             let grey = mix(mix(look.dim, look.text, 0.4), look.text, wave);
             look::paint_sign(ui.painter(), dot, (if card.kind == Kind::Agent { 12.0 } else { 14.5 } + 1.5 * wave) * k, &look::ai_sign(shown.ai.map_or("", |ai| &ai.key)), grey);

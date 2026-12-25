@@ -1,6 +1,6 @@
 [package]
 name = "velora-canvas"
-version = "2.9.1"
+version = "2.10.0"
 edition = "2024"
 description = "An endless canvas where Claude, Codex and other AIs work side by side and talk to each other"
 license = "MIT"
@@ -24,7 +24,8 @@ getrandom = "0.4.4"
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] } # the live preview talks with the browser over it
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_Security"] } # the logo in the taskbar
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_Security", "Win32_Storage_FileSystem"] } # the logo in the taskbar
+windows = { version = "0.62", features = ["Media_Control", "Foundation"] } # the song that plays, for the music widget
 
 [build-dependencies]
 winresource = "0.1" # the logo of the program file

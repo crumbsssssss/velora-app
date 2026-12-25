@@ -1,5 +1,13 @@
 # What's new
 
+## 2.10.0 (26 December 2026)
+
+**New**
+
+- Eleven new widgets: Who's working, Focus timer, Calendar, Quick buttons, Git, GitHub, Music, Weather, PC stats, GIF and Pet V.
+- The menu for new things is short now: Cards and Widgets open at the side.
+- Every widget and card has its own icon, and each one moves in its own way.
+
 ## 2.9.1 (26 December 2026)
 
 **Better**

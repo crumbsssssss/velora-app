@@ -20,7 +20,7 @@ pub const PRIVACY: &str = include_str!("../PRIVACY.md");
 /// The Velora server, for questions and mistakes.
 pub const DISCORD: &str = "https://discord.gg/VPt7yUs8gW";
 
-pub const QUESTIONS: [(&str, &str); 64] = [
+pub const QUESTIONS: [(&str, &str); 66] = [
     ("Can I tell the AIs how to answer?", "Yes. Open Settings, Instructions. Write what every AI should do, or something for only one of them. New chats follow it."),
     ("Can I make my own theme?", "Yes. Open Settings, Look and pick Your own at the end of the colours. Then choose the background, the buttons and the outline. The letters turn dark or light by themselves, so you can always read them."),
     ("Can I change the colours of the mascot?", "Yes. Open Settings, Look. Under Mascot and logo you pick its colours, or mix your own two. The icon in the taskbar and on the desktop changes too."),
@@ -64,7 +64,9 @@ pub const QUESTIONS: [(&str, &str); 64] = [
     ("Can I see several chats at once?", "Yes. In a chat that fills the window, press the plus at the top right to add another one beside it. Agents and helpers of the chat show up there by themselves while they work."),
     ("Where are my notifications?", "On your picture at the bottom left. It gets a blue dot when a chat you don't see has answered or needs you. Click it for the list. They never leave Velora."),
     ("What is a live card?", "A card that an AI fills for you: progress, numbers, a chart, a table or a list. It changes while the AI works. Just ask, like: show me the progress on a live card."),
-    ("What are widgets?", "Small helpers on your canvas that need no AI: a clock, a to-do list, a countdown and your usage. They can be on a canvas (double-click an empty place), at the left side (the plus next to the search box) and on the page of a new tab (Add a widget). To remove one, put the mouse on it and click the X."),
+    ("What are widgets?", "Small helpers that need no AI, like a clock, a to-do list, a calendar, music, the weather, GIFs or a small V you can pet. Put them on a canvas (double-click an empty place, then Widgets), at the left side (the plus next to the search box) or on the page of a new tab. To remove one, put the mouse on it and click the X."),
+    ("How do Quick buttons work?", "Add your message, like \"check my code\", then pull a wire from a chat to the widget. One click sends the message to every chat that is wired to it."),
+    ("Which widgets need the internet?", "Weather, GitHub, and GIFs from a link. The weather comes from open-meteo.com, which gets only the name of your city. The others stay on your computer."),
     ("How do I change the wallpaper?", "In the settings under Look. There are some made by Velora, and you can use a picture of your own."),
     ("What does my password protect?", "It keeps others from opening Velora on this computer. Your chats themselves are not encrypted on the disk. Velora has no server, so nobody can send you a new password: if you forget it, close Velora, open canvases.json in the folder .velora-canvas and empty the text after password. With a Claude account you don't need a password."),
     ("How do I get a new version?", "Velora shows a small note when there is one. Click Install, and its setup opens. Before that, Velora checks that the file is exactly the published one. Nothing is installed without your click. What changed is under Help, What's new."),
