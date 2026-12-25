@@ -1,6 +1,6 @@
 [package]
 name = "velora-canvas"
-version = "2.10.0"
+version = "2.10.1"
 edition = "2024"
 description = "An endless canvas where Claude, Codex and other AIs work side by side and talk to each other"
 license = "MIT"

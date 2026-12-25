@@ -1715,6 +1715,53 @@ onkeydown=e=>{{key=e.key;if(e.key=="ArrowRight")x++;if(e.key=="ArrowDown")y++;dr
         let at = app.get_by_label_contains("pineapple level").rect();
         assert!(app.ctx.content_rect().contains_rect(at) && top > 100.0, "the message is in sight: {at:?}");
     }
+    if want("paste") {
+        use eframe::egui::Event;
+        let mut app = stage();
+        let claude = find(&app, "claude");
+        let count = |app: &mut Harness<'_, Velora>| app.state_mut().canvas().cards.len();
+        let paste = |app: &mut Harness<'_, Velora>, words: &str| {
+            app.event(Event::Paste(words.into()));
+            app.run_steps(3);
+        };
+        // A widget is copied as a whole.
+        let list = app.state_mut().add(Kind::Widget, "list", eframe::egui::pos2(300.0, 2000.0));
+        app.state_mut().card(list).unwrap().text = "x Snake moves\n- Add sounds".into();
+        let before = count(&mut app);
+        app.run_steps(3);
+        app.event(Event::Copy);
+        app.step();
+        let words = app.output().platform_output.commands.iter().find_map(|command| if let eframe::egui::OutputCommand::CopyText(text) = command { Some(text.clone()) } else { None }).unwrap();
+        app.run_steps(2);
+        paste(&mut app, &words);
+        assert_eq!(count(&mut app), before + 1);
+        let new = app.state().picked.unwrap();
+        assert!(new != list && app.state_mut().card(new).unwrap().text == words);
+        // Words go into the list, the chat, or a new note.
+        paste(&mut app, "Milk\n\nBread");
+        assert_eq!(app.state_mut().card(new).unwrap().text, format!("{words}\n- Milk\n- Bread"));
+        app.state_mut().picked = Some(claude);
+        let had = app.state_mut().card(claude).unwrap().text.clone();
+        paste(&mut app, "look at this");
+        assert_eq!(app.state_mut().card(claude).unwrap().text, if had.is_empty() { "look at this".into() } else { format!("{had}\nlook at this") });
+        app.state_mut().picked = None;
+        paste(&mut app, "a new thought");
+        let note = app.state().picked.unwrap();
+        assert_eq!((app.state_mut().card(note).unwrap().kind, app.state_mut().card(note).unwrap().text.clone()), (Kind::Note, "a new thought".into()));
+        // A picture goes to the chat, or becomes a card.
+        let picture = || Event::PasteImage(std::sync::Arc::new(eframe::egui::ColorImage::filled([6, 4], eframe::egui::Color32::RED)));
+        app.state_mut().picked = Some(claude);
+        let images = app.state_mut().card(claude).unwrap().live.images.len();
+        app.event(picture());
+        app.run_steps(3);
+        let all = app.state_mut().card(claude).unwrap().live.images.clone();
+        assert!(all.len() == images + 1 && all.last().unwrap().is_file());
+        app.state_mut().picked = None;
+        let before = count(&mut app);
+        app.event(picture());
+        app.run_steps(3);
+        assert_eq!(count(&mut app), before + 1);
+    }
     if want("widgets") {
         let mut app = stage();
         // (The chats stay, far away, for the list of who is working.)

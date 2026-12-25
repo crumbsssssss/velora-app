@@ -1378,6 +1378,7 @@ impl Velora {
         if focused.is_some() && self.saved.canvases[self.saved.open].cards.iter().any(terminal) {
             return;
         }
+        self.copy_and_paste(ctx);
         // Back and forward, like in a browser; and undo for moves, when you aren't typing.
         for (key, back) in [(egui::Key::ArrowLeft, true), (egui::Key::ArrowRight, false)] {
             if ctx.input_mut(|input| input.consume_key(egui::Modifiers::ALT, key)) {

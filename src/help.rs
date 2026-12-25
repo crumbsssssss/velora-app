@@ -20,7 +20,7 @@ pub const PRIVACY: &str = include_str!("../PRIVACY.md");
 /// The Velora server, for questions and mistakes.
 pub const DISCORD: &str = "https://discord.gg/VPt7yUs8gW";
 
-pub const QUESTIONS: [(&str, &str); 66] = [
+pub const QUESTIONS: [(&str, &str); 67] = [
     ("Can I tell the AIs how to answer?", "Yes. Open Settings, Instructions. Write what every AI should do, or something for only one of them. New chats follow it."),
     ("Can I make my own theme?", "Yes. Open Settings, Look and pick Your own at the end of the colours. Then choose the background, the buttons and the outline. The letters turn dark or light by themselves, so you can always read them."),
     ("Can I change the colours of the mascot?", "Yes. Open Settings, Look. Under Mascot and logo you pick its colours, or mix your own two. The icon in the taskbar and on the desktop changes too."),
@@ -64,6 +64,7 @@ pub const QUESTIONS: [(&str, &str); 66] = [
     ("Can I see several chats at once?", "Yes. In a chat that fills the window, press the plus at the top right to add another one beside it. Agents and helpers of the chat show up there by themselves while they work."),
     ("Where are my notifications?", "On your picture at the bottom left. It gets a blue dot when a chat you don't see has answered or needs you. Click it for the list. They never leave Velora."),
     ("What is a live card?", "A card that an AI fills for you: progress, numbers, a chart, a table or a list. It changes while the AI works. Just ask, like: show me the progress on a live card."),
+    ("Can I copy and paste?", "Yes. Click a card and press Ctrl+C, then Ctrl+V to get a second one, also on another canvas. Words you paste go into the chat, note or to-do list you picked, or become a new note. A picture goes into the message of the chat you picked."),
     ("What are widgets?", "Small helpers that need no AI, like a clock, a to-do list, a calendar, music, the weather, GIFs or a small V you can pet. Put them on a canvas (double-click an empty place, then Widgets), at the left side (the plus next to the search box) or on the page of a new tab. To remove one, put the mouse on it and click the X."),
     ("How do Quick buttons work?", "Add your message, like \"check my code\", then pull a wire from a chat to the widget. One click sends the message to every chat that is wired to it."),
     ("Which widgets need the internet?", "Weather, GitHub, and GIFs from a link. The weather comes from open-meteo.com, which gets only the name of your city. The others stay on your computer."),

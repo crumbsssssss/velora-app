@@ -1,5 +1,11 @@
 # What's new
 
+## 2.10.1 (26 December 2026)
+
+**New**
+
+- Copy and paste with Ctrl+C and Ctrl+V: whole widgets, notes and chats, words, and pictures. Also with a right-click on the card.
+
 ## 2.10.0 (26 December 2026)
 
 **New**

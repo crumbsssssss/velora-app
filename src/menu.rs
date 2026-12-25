@@ -36,6 +36,7 @@ impl Velora {
         let big = self.focus == Some(id);
         let key = self.card(id).map(|card| card.ai.clone()).unwrap_or_default();
         let own = self.ai(&key).map_or(now().text, |ai| ai.color);
+        let (mut whole, mut paste) = (false, false);
         let (mut act, mut close, mut copy, mut goal, mut boxed, mut save_team) = (None, false, false, None, false, false);
         let area = egui::Area::new(Id::unique("chat menu")).order(egui::Order::Foreground).fixed_pos(menu.at + vec2(4.0, 4.0)).constrain(true).show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
@@ -62,6 +63,14 @@ impl Velora {
                 }
                 if chat && !busy && menu_row(ui, Sign::Icon(Icon::Layers), "Make a copy", "", false).on_hover_text("A second chat that knows the same. This one stays as it is").clicked() {
                     (copy, close) = (true, true);
+                }
+                if matches!(card.kind, Kind::Note | Kind::Widget) && !busy && menu_row(ui, Sign::Icon(Icon::Copy), "Copy", "Ctrl+C", false).on_hover_text("Then paste it on any canvas with Ctrl+V").clicked() {
+                    (whole, close) = (true, true);
+                }
+                if matches!(card.kind, Kind::Chat | Kind::Note) || ["list", "buttons", "gif"].contains(&card.ai.as_str()) {
+                    if menu_row(ui, Sign::Icon(Icon::Down), "Paste", "Ctrl+V", false).clicked() {
+                        (paste, close) = (true, true);
+                    }
                 }
                 title(ui, "Colour");
                 card.tint = crate::wires::tints(ui, own, "Its own colour", card.tint);
@@ -113,6 +122,15 @@ impl Velora {
         });
         let away = ctx.input(|input| input.key_pressed(egui::Key::Escape) || (input.pointer.any_pressed() && !area.response.rect.expand(4.0).contains(input.pointer.interact_pos().unwrap_or_default())));
         self.menu = (!close && !away).then_some(menu);
+        if whole {
+            self.copy_card(id, ctx);
+        }
+        if paste {
+            // The words come with the next picture, for this card.
+            self.picked = Some(id);
+            ctx.memory_mut(|memory| memory.stop_text_input());
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+        }
         if copy {
             self.copy_chat(id);
         }
