@@ -817,6 +817,54 @@ fn the_scroll_bar_can_be_dragged() {
 }
 
 #[test]
+#[ignore = "turns a made-up wheel over a note, a list, a live card and a results card"]
+fn every_card_scrolls() {
+    use eframe::egui::{Event, MouseWheelSource, MouseWheelUnit, TouchPhase, pos2, vec2};
+    let path = crate::space::data_dir().join("scroll-test.json");
+    let _ = std::fs::remove_file(&path);
+    let mut app = Harness::builder().with_size([1400.0, 900.0]).with_pixels_per_point(1.0).with_step_dt(1.0 / 60.0).wgpu().build_eframe(|cc| Velora::new(&cc.egui_ctx, path.clone()));
+    example(app.state_mut());
+    app.state_mut().saved.wall_done = true;
+    let many = |start: &str| (0..90).map(|at| format!("{start}Line number {at}")).collect::<Vec<_>>().join("\n");
+    let blocks = (0..60).map(|at| serde_json::json!({"kind": "text", "text": format!("Line number {at}")})).collect::<Vec<_>>();
+    for (name, kind, key, words) in [("note", Kind::Note, "", many("")), ("list", Kind::Widget, "list", many("- ")), ("live", Kind::Widget, crate::live::KEY, serde_json::json!({"blocks": blocks}).to_string()), ("results", Kind::Widget, crate::media::KEY, String::new())] {
+        let state = app.state_mut();
+        let id = state.number();
+        state.saved.canvases.push(crate::space::Canvas { id, name: name.into(), zoom: 1.0, ..Default::default() });
+        state.open_tab(id);
+        let card = state.add(kind, key, pos2(0.0, 0.0));
+        state.card(card).unwrap().text = words;
+        if name == "results" {
+            let chat = state.add(Kind::Chat, "claude", pos2(3000.0, 0.0));
+            state.card(chat).unwrap().parts.push(Part::Said(many("").replace('\n', "\n\n")));
+            state.canvas().wire(chat, card);
+        }
+        let middle = state.card(card).unwrap().rect().center();
+        state.canvas().center = (middle.x, middle.y);
+        app.run_steps(90);
+        app.event(Event::PointerMoved(app.ctx.content_rect().center() + vec2(130.0, 10.0)));
+        app.run_steps(30);
+        let look = |app: &mut Harness<'_, Velora>| app.render().unwrap();
+        let before = look(&mut app);
+        let mut turn = |lines: f32| {
+            for _ in 0..4 {
+                app.event(Event::MouseWheel { unit: MouseWheelUnit::Line, delta: vec2(0.0, lines), phase: TouchPhase::Move, source: MouseWheelSource::Wheel, modifiers: Default::default() });
+                app.run_steps(5);
+            }
+            app.run_steps(60);
+            (look(&mut app), app.state_mut().canvas().zoom)
+        };
+        let ((down, zoom), (up, _)) = (turn(-2.0), turn(9.0));
+        let other = |a: &image::RgbaImage, b: &image::RgbaImage| a.enumerate_pixels().filter(|(x, y, p)| (550..850).contains(x) && (330..570).contains(y) && p.0[0].abs_diff(b.get_pixel(*x, *y).0[0]) > 40).count();
+        println!("{name}: down {}, back up {}, zoom {zoom}", other(&before, &down), other(&before, &up));
+        down.save(format!("target/pictures/scroll {name}.png")).unwrap();
+        assert!(other(&before, &down) > 100, "{name}: the words move");
+        assert!(other(&before, &up) < 60, "{name}: and come back");
+        assert_eq!(zoom, 1.0, "{name}: the canvas stays");
+    }
+}
+
+#[test]
 #[ignore = "turns a made-up wheel over a long chat, near and far away"]
 fn the_wheel_does_one_thing() {
     use eframe::egui::{Event, Modifiers, MouseWheelUnit, TouchPhase, pos2, vec2};

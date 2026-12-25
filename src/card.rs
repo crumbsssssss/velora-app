@@ -370,13 +370,15 @@ pub fn body(ui: &mut Ui, card: &mut Card, shown: &mut Shown) -> Vec<Act> {
     (bar.floating_width, bar.foreground_color) = (4.0 * k, true);
     (bar.dormant_handle_opacity, bar.active_handle_opacity, bar.interact_handle_opacity) = (0.4, 0.5, 0.8);
     (bar.dormant_background_opacity, bar.active_background_opacity, bar.interact_background_opacity) = (0.0, 0.0, 0.0);
+    card.live.wheel = shown.scrolls;
     if card.kind == Kind::Widget {
         crate::widget::show(ui, card, shown.limits, k);
         return acts;
     }
     if card.kind == Kind::Note {
         let id = ui.id().with("note");
-        ui.add_sized(ui.available_size(), TextEdit::multiline(&mut card.text).id(id).font(text(14.0 * k)).frame(egui::Frame::NONE).hint_text(RichText::new("Write something down").color(look.faint).font(text(14.0 * k))));
+        let size = ui.available_size();
+        scroll(ui, card.live.wheel, k, "note words", egui::ScrollArea::vertical().auto_shrink([false, false]), |ui| ui.add(TextEdit::multiline(&mut card.text).id(id).min_size(size).desired_width(size.x).font(text(14.0 * k)).frame(egui::Frame::NONE).hint_text(RichText::new("Write something down").color(look.faint).font(text(14.0 * k)))));
         return acts;
     }
     // (Terminal cards from before Velora had a real terminal keep what they show.)
@@ -525,6 +527,14 @@ fn roll(ui: &Ui, place: egui::Id, k: f32, wheel: bool, area: egui::ScrollArea) -
     ui.ctx().request_repaint();
     // (Only for this moment: at the end it sticks to the end again.)
     area.stick_to_bottom(false).vertical_scroll_offset((offset - turned).clamp(0.0, most))
+}
+
+/// What is too long for its card scrolls like a chat does.
+pub fn scroll<R>(ui: &mut Ui, wheel: bool, k: f32, name: &str, area: egui::ScrollArea, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let place = ui.id().with((name, "scrolled"));
+    let drawn = roll(ui, place, k, wheel, area.id_salt(name)).show(ui, add);
+    rolled(ui, place, k, false, &drawn);
+    drawn.inner
 }
 
 /// `follows`: it shows the newest words, unless you scrolled up.

@@ -99,7 +99,7 @@ pub fn show(ui: &mut Ui, card: &mut Card, k: f32) {
 
     let foot = 128.0 * k;
     let high = (ui.available_height() - foot).max(20.0);
-    egui::ScrollArea::vertical().id_salt("claude app").auto_shrink([false, false]).max_height(high).stick_to_bottom(true).show(ui, |ui| {
+    crate::card::scroll(ui, card.live.wheel, k, "claude app", egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(high).stick_to_bottom(true), |ui| {
         ui.spacing_mut().item_spacing.y = 10.0 * k;
         if lines.is_empty() {
             ui.add_space(4.0 * k);

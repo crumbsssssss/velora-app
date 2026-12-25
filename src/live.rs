@@ -254,7 +254,7 @@ pub fn show(ui: &mut Ui, card: &mut Card, k: f32) {
     let color = if card.tint > 0 { look::TINTS[(card.tint - 1) % look::TINTS.len()] } else { look.text };
     let foot = 20.0 * k;
     let all = ui.available_rect_before_wrap();
-    egui::ScrollArea::vertical().id_salt("live card").auto_shrink([false, false]).max_height((all.height() - foot).max(20.0)).show(ui, |ui| {
+    crate::card::scroll(ui, card.live.wheel, k, "live card", egui::ScrollArea::vertical().auto_shrink([false, false]).max_height((all.height() - foot).max(20.0)), |ui| {
         ui.spacing_mut().item_spacing = vec2(8.0, 5.0) * k;
         let mut at = 0;
         while at < live.blocks.len() {

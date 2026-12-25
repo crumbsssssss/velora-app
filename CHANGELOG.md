@@ -1,5 +1,11 @@
 # What's new
 
+## 2.9.1 (26 December 2026)
+
+**Better**
+
+- You can scroll with the mouse wheel in the Results card, notes, to-do lists and live cards, just like in a chat.
+
 ## 2.9.0 (26 December 2026)
 
 **New**

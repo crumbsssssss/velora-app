@@ -142,7 +142,7 @@ fn results(ui: &mut Ui, card: &mut Card, k: f32) {
     let look = now();
     let mut open = None;
     let got = std::mem::take(&mut card.live.got.1);
-    egui::ScrollArea::vertical().id_salt("results").auto_shrink([false, false]).show(ui, |ui| {
+    crate::card::scroll(ui, card.live.wheel, k, "results", egui::ScrollArea::vertical().auto_shrink([false, false]), |ui| {
         ui.spacing_mut().item_spacing.y = 5.0 * k;
         for (i, one) in got.iter().enumerate() {
             if i > 0 {

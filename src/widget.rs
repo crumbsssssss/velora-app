@@ -108,7 +108,8 @@ fn list(ui: &mut Ui, card: &mut Card, k: f32) {
     let look = now();
     let mut lines: Vec<String> = card.text.lines().map(String::from).collect();
     let mut gone = None;
-    egui::ScrollArea::vertical().auto_shrink([false, false]).max_height((ui.available_height() - 38.0 * k).max(20.0)).show(ui, |ui| {
+    let area = egui::ScrollArea::vertical().auto_shrink([false, false]).max_height((ui.available_height() - 38.0 * k).max(20.0));
+    crate::card::scroll(ui, card.live.wheel, k, "to do", area, |ui| {
         for (at, line) in lines.iter_mut().enumerate() {
             let Some((mark, words)) = line.split_at_checked(2).map(|(mark, words)| (mark == "x ", words.to_string())) else { continue };
             ui.horizontal(|ui| {
